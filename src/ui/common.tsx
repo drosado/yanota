@@ -35,6 +35,15 @@ export function TagPill({ tag, onRemove }: { tag: Pick<YObject, 'id' | 'title' |
   );
 }
 
+/** A coloured status label (e.g. a task's state). */
+export function StatusBadge({ label, color }: { label: string; color: string }) {
+  return (
+    <span className="status-badge" style={{ '--status-color': color } as React.CSSProperties}>
+      {label}
+    </span>
+  );
+}
+
 /** Pills for an object's tags (ids that don't resolve to a tag are skipped). */
 export function TagList({ ids }: { ids: unknown }) {
   const list = Array.isArray(ids) ? (ids as string[]) : [];

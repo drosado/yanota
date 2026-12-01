@@ -20,8 +20,12 @@ export interface FieldDef {
   key: string;
   label: string;
   kind: FieldKind;
-  /** For select fields. */
+  /** For select fields: the stored values, in display order. */
   options?: string[];
+  /** For select fields: how each value is shown (label, and a CSS colour for badges). */
+  choices?: Record<string, { label: string; color?: string }>;
+  /** For select fields: the value an unset field means; such a field offers no empty choice. */
+  default?: string;
   /** For ref/refs fields: restrict to these object types. */
   refTypes?: string[];
   /** Hidden from the properties panel (still stored). */
@@ -65,6 +69,30 @@ export const TAG_COLORS: Record<string, string> = {
   pink: '#db2777',
 };
 
+/**
+ * Task states, in board order. Stored values are kept stable across versions (`todo`, `doing` and
+ * `done` predate the others), so existing files keep their meaning.
+ */
+export const TASK_STATUSES = [
+  { value: 'todo', label: 'To do', color: TAG_COLORS.red },
+  { value: 'next', label: 'Next up', color: TAG_COLORS.yellow },
+  { value: 'doing', label: 'In progress', color: TAG_COLORS.blue },
+  { value: 'hold', label: 'On hold', color: TAG_COLORS.purple },
+  { value: 'done', label: 'Done', color: TAG_COLORS.green },
+] as const;
+
+const TASK_STATUS_CHOICES = Object.fromEntries(TASK_STATUSES.map((s) => [s.value, { label: s.label, color: s.color }]));
+
+/** A task's status: `todo` when unset. */
+export function taskStatus(props: Record<string, PropValue>): string {
+  return typeof props.status === 'string' && props.status ? props.status : 'todo';
+}
+
+/** Label of a select value (the value itself when the field defines no label for it). */
+export function choiceLabel(field: FieldDef, value: string): string {
+  return field.choices?.[value]?.label ?? value;
+}
+
 /** The tags field: ids of tag objects. */
 export const TAGS_FIELD: FieldDef = { key: 'tags', label: 'Tags', kind: 'tags', refTypes: ['tag'] };
 
@@ -106,7 +134,7 @@ export const BUILTIN_TYPES: TypeSchema[] = [
     icon: '✅',
     color: '#2fa36b',
     fields: [
-      { key: 'status', label: 'Status', kind: 'select', options: ['todo', 'doing', 'done'] },
+      { key: 'status', label: 'Status', kind: 'select', options: TASK_STATUSES.map((s) => s.value), choices: TASK_STATUS_CHOICES, default: 'todo' },
       { key: 'priority', label: 'Priority', kind: 'select', options: ['low', 'medium', 'high'] },
       { key: 'due', label: 'Due', kind: 'date' },
       { key: 'project', label: 'Project', kind: 'ref', refTypes: ['project'] },

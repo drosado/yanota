@@ -61,6 +61,9 @@ per browser under Settings → Advanced.
 - **Tags**: every object has a Tags field. Type to find a tag, press Enter to create a new one
   (names are unique, case-insensitive). Click a tag pill to see everything with that tag; rename,
   recolor or delete it there.
+- **Tasks**: five states — To do, Next up, In progress, On hold, Done. The Tasks page has a **List**
+  and a **Board** (Kanban: drag a card to another column, or use its status menu), both filterable
+  by tag (a task must have all selected tags).
 - **Calendar**: daily notes, meetings (start), task/project deadlines; click a day to open its daily note.
 - **Graph**: all linked objects, or the neighbourhood of one object (🕸️ Graph button on any page).
 - **Backup**: ⚙ Settings → *Export as .zip* downloads every object as a Markdown file, in the same

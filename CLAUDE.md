@@ -98,7 +98,9 @@ Types are **schemas as data** in [src/core/types.ts](src/core/types.ts) (`BUILTI
 with a `kind` — text, date, datetime, select, ref, refs, tags, email, url), so user-defined types
 can later be loaded from storage instead of code. A new built-in type is a new entry there plus
 its folder; field editors in [src/ui/PropertiesPanel.tsx](src/ui/PropertiesPanel.tsx) dispatch on
-`kind`.
+`kind`. A `select` field lists its stored values in `options` and may give each a label and colour
+in `choices` (task states use `TASK_STATUSES`). Stored values never change meaning, since files
+outlive app versions: add new values instead of renaming old ones.
 
 - A file's path comes from type + id (`objectPath`: `tasks/<id>.md`; daily notes
   `daily/YYYY-MM-DD.md` with id `daily-YYYY-MM-DD`), never from the title, so renames never move

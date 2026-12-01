@@ -59,7 +59,7 @@ describe('task board', () => {
     await repo.create('task', 'Busy', { props: { status: 'doing' } });
     await repo.create('task', 'Finished', { props: { status: 'done', due: yesterday } });
     renderAt('/type/task');
-    const group = async (name: string) => within((await page().findByText(name, { selector: 'h3', exact: false })).closest('section')!);
+    const group = async (name: string) => within((await page().findByText(name, { selector: 'h3 .status-badge' })).closest('section')!);
     const todo = await group('To do');
     await todo.findByText('Overdue');
     expect(todo.getAllByRole('listitem').map((li) => li.querySelector('.chip a')!.textContent)).toEqual(['✅Overdue', '✅Later', '✅No date']);
