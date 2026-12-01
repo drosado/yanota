@@ -237,3 +237,7 @@ code { font-size: 0.9em; background: var(--hover); padding: 1px 4px; border-radi
 .tag-toggle { cursor: pointer; opacity: 0.55; font: inherit; font-size: 0.85em; }
 .tag-toggle:hover { opacity: 0.85; }
 .tag-toggle.on { opacity: 1; box-shadow: inset 0 0 0 1.5px var(--tag-color); }
+
+/* settings: about */
+.about-links { display: flex; gap: 16px; list-style: none; padding: 0; margin: 8px 0; }
+.about-links a { color: var(--accent); }

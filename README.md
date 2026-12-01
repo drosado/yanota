@@ -69,3 +69,18 @@ per browser under Settings → Advanced.
 - **Backup**: ⚙ Settings → *Export as .zip* downloads every object as a Markdown file, in the same
   folders as in Dropbox. Until Dropbox is connected, your notes exist only in this browser, so
   export now and then.
+
+## License
+
+yanota — an object-based note-taking app. Copyright (C) 2026 Daniel Rosado.
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU
+General Public License as published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+General Public License for more details: [LICENSE](LICENSE).
+
+The production build includes `licenses.txt` with the licences of the bundled third-party code
+(MIT, ISC, Apache-2.0, BSD-3-Clause), linked from ⚙️ Settings → About.
