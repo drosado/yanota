@@ -66,6 +66,9 @@ per browser under Settings → Advanced.
   by tag (a task must have all selected tags).
 - **Calendar**: daily notes, meetings (start), task/project deadlines; click a day to open its daily note.
 - **Graph**: all linked objects, or the neighbourhood of one object (🕸️ Graph button on any page).
+- **Appearance**: ⚙ Settings → Appearance: theme (System / Light / Dark), palette (Default, Sepia,
+  Nord), interface and editor fonts (system fonts, or bundled Inter, Source Serif 4, Atkinson
+  Hyperlegible), text size and page width. Stored per browser.
 - **Backup**: ⚙ Settings → *Export as .zip* downloads every object as a Markdown file, in the same
   folders as in Dropbox. Until Dropbox is connected, your notes exist only in this browser, so
   export now and then.

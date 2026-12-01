@@ -150,7 +150,8 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
    decide on an own domain, since the Pages origin `drosado.github.io` is shared with any other
    site published there (accepted for now). Also fixed in the review: switching Dropbox accounts
    no longer deletes local notes; untrusted front-matter keys are ignored
-3. Preferences: themes, colour palettes, fonts; per device, with optional sync
+3. ✅ Preferences: themes, colour palettes, fonts, size, width; per device (next: optional sync
+   through a preferences file in storage)
 4. Google sign-in, then a Google Drive adapter (`drive.file` scope: only files yanota
    creates), then Google Calendar: import events as meeting objects (read-only access),
    attendees matched to people by email

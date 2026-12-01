@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BUILTIN_TYPES, getType } from '../core/types';
 import { useObjects } from './common';
 import { buildGraph, type GNode } from './graphData';
+import { usePreferences } from './preferences';
 
 
 export function GraphView() {
@@ -26,7 +27,9 @@ export function GraphView() {
 
   const data = useMemo(() => buildGraph(all ?? [], { focus, depth, hidden, showOrphans }), [all, hidden, focus, depth, showOrphans]);
 
-  const labelColor = useMemo(() => getComputedStyle(document.documentElement).getPropertyValue('--fg').trim() || '#333', []);
+  const prefs = usePreferences();
+  // Re-read when the appearance changes: the canvas cannot use CSS variables directly.
+  const labelColor = useMemo(() => getComputedStyle(document.documentElement).getPropertyValue('--fg').trim() || '#333', [prefs]);
 
   const toggle = (t: string) =>
     setHidden((h) => {

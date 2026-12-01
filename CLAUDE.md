@@ -160,6 +160,15 @@ wins and the remote version is kept as a "(conflicted copy …)" object; nothing
   base; never write root-relative URLs by hand (`href="/o/…"`). For browser paths and absolute
   URLs use `routeOf` and `appUrl` in [src/app.ts](src/app.ts) (the Dropbox redirect URI uses
   `appUrl`). The `pages` Playwright project tests a production build under `/yanota/`.
+- Appearance: [src/ui/preferences.ts](src/ui/preferences.ts) stores preferences per browser and
+  applies them to `<html>` (`data-mode`, `data-palette`, `--font-*`, `--font-size`,
+  `--editor-width`) before the first render. Colours exist only as variables in
+  [src/ui/styles.css](src/ui/styles.css), defined per palette and mode; text on an accent
+  background uses `--on-accent`, never a fixed colour.
+  [src/ui/__tests__/palettes.test.ts](src/ui/__tests__/palettes.test.ts) checks every palette in
+  both modes for WCAG AA contrast, so a new or changed colour must pass it. The one exception to
+  "colours only as variables" is the palette swatches in Settings (they show inactive palettes);
+  the same test checks they match their palette.
 - Logic worth unit-testing is kept out of components as plain functions (e.g. `buildGraph` in
   [src/ui/graphData.ts](src/ui/graphData.ts), `syncLabel` in
   [src/ui/Sidebar.tsx](src/ui/Sidebar.tsx)). Routes are declared in
@@ -257,8 +266,9 @@ fonts, LGPL/GPL v3; not GPLv2-only, not proprietary or "non-commercial"); check 
 The production build writes `licenses.txt` (the `yanota-licenses` plugin in
 [vite.config.ts](vite.config.ts)) with the licence of every third-party package in the bundle; a
 package without a licence file needs its text in [licenses/](licenses/), or the build fails. The
-plugin reads the modules of the JS chunks only: third-party files emitted as assets (fonts, images)
-need their licences added to it when such assets are introduced. The "Source code" link points at
+plugin reads the modules of the JS chunks, which includes CSS imported from JS (the bundled fonts in
+[src/ui/fonts.ts](src/ui/fonts.ts) are covered that way); a third-party asset referenced in some
+other way needs its licence added. The "Source code" link points at
 the exact commit of CI builds (`GITHUB_SHA`, via `sourceUrl()`).
 Settings → About links the source code, which is how the hosted app offers its source.
 
