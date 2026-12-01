@@ -10,13 +10,17 @@
   --hover: rgba(0, 0, 0, 0.05);
   --accent: #4f5fe0;
   --on-accent: #ffffff;
-  --danger: #c9463d;
+  --danger: #b3362e;
   --radius: 8px;
   font-family: var(--font-ui, system-ui, -apple-system, 'Segoe UI', sans-serif);
   font-size: var(--font-size, 15px);
   color: var(--fg);
   background: var(--bg);
   color-scheme: light;
+}
+/* Until preferences.init() sets data-mode (the stylesheet loads before the module script runs). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode]) { --bg: #1c1c1e; --fg: #e8e6e3; color-scheme: dark; }
 }
 :root[data-mode='dark'] {
   --bg: #1c1c1e;
@@ -28,6 +32,7 @@
   --hover: rgba(255, 255, 255, 0.06);
   --accent: #8b97ff;
   --on-accent: #1c1c1e;
+  --danger: #ff7b72;
   color-scheme: dark;
 }
 :root[data-palette='sepia'] {
@@ -51,6 +56,7 @@
   --hover: rgba(255, 235, 200, 0.06);
   --accent: #d9a066;
   --on-accent: #221d17;
+  --danger: #ff7b72;
 }
 :root[data-palette='nord'] {
   --bg: #eceff4;
@@ -73,6 +79,7 @@
   --hover: rgba(236, 239, 244, 0.06);
   --accent: #88c0d0;
   --on-accent: #2e3440;
+  --danger: #ff7b72;
 }
 
 * { box-sizing: border-box; }
@@ -292,6 +299,7 @@ code { font-size: 0.9em; background: var(--hover); padding: 1px 4px; border-radi
 /* appearance */
 .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .segmented button { border: none; border-radius: 0; background: var(--bg-elev); padding: 4px 12px; }
+.segmented button:not(.on):hover { background: var(--hover); }
 .segmented button + button { border-left: 1px solid var(--border); }
 .segmented button.on { background: var(--accent); color: var(--on-accent); }
 .palettes { display: flex; gap: 8px; flex-wrap: wrap; }

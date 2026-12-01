@@ -4,11 +4,21 @@ import { DEFAULT_PREFERENCES, EDITOR_WIDTH_PX, effectiveMode, FONTS, normalizePr
 
 const KEY = 'yanota.preferences';
 
-export function loadPreferences(storage: Storage = localStorage): Preferences {
+/** The stored preferences, or the defaults when storage is empty, corrupt or unavailable. */
+export function loadPreferences(storage?: Storage): Preferences {
   try {
-    return normalizePreferences(JSON.parse(storage.getItem(KEY) ?? 'null'));
+    return normalizePreferences(JSON.parse((storage ?? localStorage).getItem(KEY) ?? 'null'));
   } catch {
     return DEFAULT_PREFERENCES;
+  }
+}
+
+/** Writes to localStorage, ignoring failures (storage blocked or full). */
+function store(write: (s: Storage) => void) {
+  try {
+    write(localStorage);
+  } catch {
+    // The preferences then last for this page load only.
   }
 }
 
@@ -27,26 +37,41 @@ const prefersDark = () => darkQuery()?.matches ?? false;
 
 let current: Preferences = DEFAULT_PREFERENCES;
 const listeners = new Set<() => void>();
+let stopFollowing = () => {};
+
+/** Applies `p` and notifies subscribers with a new snapshot object, so they re-render even when the values are equal. */
+function show(p: Preferences) {
+  current = { ...p };
+  applyPreferences(current);
+  for (const l of listeners) l();
+}
 
 export const preferences = {
   get: () => current,
-  /** Load from storage, apply, and follow the system's light/dark setting while the theme is "system". */
+  /** Load from storage, apply, and follow the system's light/dark setting and changes made in other tabs. */
   init() {
     current = loadPreferences();
     applyPreferences(current);
-    darkQuery()?.addEventListener('change', () => applyPreferences(current));
+    stopFollowing();
+    // Subscribers re-read computed colours (the graph canvas), so they are notified on a system switch too.
+    const onSystem = () => show(current);
+    const onStorage = (e: StorageEvent) => e.key === KEY && show(loadPreferences());
+    const query = darkQuery();
+    query?.addEventListener('change', onSystem);
+    window.addEventListener('storage', onStorage);
+    stopFollowing = () => {
+      query?.removeEventListener('change', onSystem);
+      window.removeEventListener('storage', onStorage);
+    };
   },
   set(patch: Partial<Preferences>) {
-    current = normalizePreferences({ ...current, ...patch });
-    localStorage.setItem(KEY, JSON.stringify(current));
-    applyPreferences(current);
-    for (const l of listeners) l();
+    const next = normalizePreferences({ ...current, ...patch });
+    show(next);
+    store((s) => s.setItem(KEY, JSON.stringify(next)));
   },
   reset() {
-    localStorage.removeItem(KEY);
-    current = DEFAULT_PREFERENCES;
-    applyPreferences(current);
-    for (const l of listeners) l();
+    show(DEFAULT_PREFERENCES);
+    store((s) => s.removeItem(KEY));
   },
   subscribe(l: () => void) {
     listeners.add(l);

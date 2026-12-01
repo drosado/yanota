@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PREFERENCES, FONTS } from '../../core/preferences';
@@ -71,6 +71,31 @@ describe('preferences store', () => {
     setSystemDark(true);
     expect(root.dataset.mode).toBe('light');
   });
+
+  it('a system light/dark switch notifies subscribers with a new snapshot', () => {
+    const setSystemDark = fakeSystemDarkMode(false);
+    preferences.init();
+    const before = preferences.get();
+    const listener = vi.fn();
+    const off = preferences.subscribe(listener);
+    setSystemDark(true);
+    expect(listener).toHaveBeenCalled();
+    expect(preferences.get()).not.toBe(before);
+    off();
+  });
+
+  it('blocked or full storage does not stop preferences from loading or applying', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    expect(() => preferences.init()).not.toThrow();
+    preferences.set({ palette: 'nord' });
+    expect(root.dataset.palette).toBe('nord');
+    vi.restoreAllMocks();
+  });
 });
 
 describe('Settings → Appearance', () => {
@@ -110,5 +135,28 @@ describe('Settings → Appearance', () => {
     expect(loadPreferences()).toEqual(DEFAULT_PREFERENCES);
     expect(screen.getByRole('radio', { name: 'System' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('combobox', { name: 'Editor font' })).toHaveValue('system-sans');
+  });
+
+  it('the Theme, Palette and Page width groups work like radio groups from the keyboard', async () => {
+    const user = userEvent.setup();
+    renderAt('/settings');
+    const theme = await screen.findByRole('radiogroup', { name: 'Theme' });
+    const radios = within(theme).getAllByRole('radio');
+    expect(radios.map((r) => r.tabIndex)).toEqual([0, -1, -1]); // one Tab stop: the checked option
+    radios[0].focus();
+    await user.keyboard('{ArrowRight}');
+    expect(root.dataset.mode).toBe('light');
+    expect(document.activeElement).toBe(within(theme).getByRole('radio', { name: 'Light' }));
+    await user.keyboard('{End}');
+    expect(root.dataset.mode).toBe('dark');
+    await user.keyboard('{ArrowRight}'); // wraps around
+    expect(within(theme).getByRole('radio', { name: 'System' })).toHaveAttribute('aria-checked', 'true');
+
+    const palette = screen.getByRole('radiogroup', { name: 'Palette' });
+    within(palette).getByRole('radio', { name: /Default/ }).focus();
+    await user.keyboard('{ArrowLeft}');
+    expect(root.dataset.palette).toBe('nord');
+    await user.keyboard('{Home}');
+    expect(root.dataset.palette).toBe('default');
   });
 });

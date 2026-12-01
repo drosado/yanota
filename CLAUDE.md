@@ -166,7 +166,9 @@ wins and the remote version is kept as a "(conflicted copy …)" object; nothing
   [src/ui/styles.css](src/ui/styles.css), defined per palette and mode; text on an accent
   background uses `--on-accent`, never a fixed colour.
   [src/ui/__tests__/palettes.test.ts](src/ui/__tests__/palettes.test.ts) checks every palette in
-  both modes for WCAG AA contrast, so a new or changed colour must pass it.
+  both modes for WCAG AA contrast, so a new or changed colour must pass it. The one exception to
+  "colours only as variables" is the palette swatches in Settings (they show inactive palettes);
+  the same test checks they match their palette.
 - Logic worth unit-testing is kept out of components as plain functions (e.g. `buildGraph` in
   [src/ui/graphData.ts](src/ui/graphData.ts), `syncLabel` in
   [src/ui/Sidebar.tsx](src/ui/Sidebar.tsx)). Routes are declared in

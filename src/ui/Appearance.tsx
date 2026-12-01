@@ -5,12 +5,36 @@ const THEME_LABELS: Record<Preferences['theme'], string> = { system: 'System', l
 const PALETTE_LABELS: Record<Preferences['palette'], string> = { default: 'Default', sepia: 'Sepia', nord: 'Nord' };
 const WIDTH_LABELS: Record<Preferences['editorWidth'], string> = { narrow: 'Narrow', normal: 'Normal', wide: 'Wide' };
 
+/**
+ * Keyboard behaviour of a radio group: one Tab stop (the checked option), and arrow keys, Home and
+ * End move to and select another option.
+ */
+function radioKeys<T extends string>(values: readonly T[], value: T, onChange: (v: T) => void) {
+  return (e: React.KeyboardEvent<HTMLElement>) => {
+    const i = values.indexOf(value);
+    const next =
+      e.key === 'ArrowRight' || e.key === 'ArrowDown'
+        ? (i + 1) % values.length
+        : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+          ? (i - 1 + values.length) % values.length
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? values.length - 1
+              : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    onChange(values[next]);
+    (e.currentTarget.querySelectorAll('[role="radio"]')[next] as HTMLElement | undefined)?.focus();
+  };
+}
+
 /** A row of mutually exclusive buttons. */
 function Choice<T extends string>({ label, values, labels, value, onChange }: { label: string; values: readonly T[]; labels: Record<T, string>; value: T; onChange: (v: T) => void }) {
   return (
-    <div className="segmented" role="radiogroup" aria-label={label}>
+    <div className="segmented" role="radiogroup" aria-label={label} onKeyDown={radioKeys(values, value, onChange)}>
       {values.map((v) => (
-        <button key={v} role="radio" aria-checked={v === value} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>
+        <button key={v} role="radio" aria-checked={v === value} tabIndex={v === value ? 0 : -1} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>
           {labels[v]}
         </button>
       ))}
@@ -50,9 +74,17 @@ export function Appearance() {
       </div>
       <div className="prop">
         <label>Palette</label>
-        <div className="prop-value palettes" role="radiogroup" aria-label="Palette">
+        <div className="prop-value palettes" role="radiogroup" aria-label="Palette" onKeyDown={radioKeys(PALETTES, p.palette, (palette) => set({ palette }))}>
           {PALETTES.map((v) => (
-            <button key={v} role="radio" aria-checked={v === p.palette} className={`palette-swatch ${v === p.palette ? 'on' : ''}`} data-swatch={v} onClick={() => set({ palette: v })}>
+            <button
+              key={v}
+              role="radio"
+              aria-checked={v === p.palette}
+              tabIndex={v === p.palette ? 0 : -1}
+              className={`palette-swatch ${v === p.palette ? 'on' : ''}`}
+              data-swatch={v}
+              onClick={() => set({ palette: v })}
+            >
               <span className="swatch-colors" aria-hidden>
                 <i />
                 <i />

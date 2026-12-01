@@ -39,6 +39,8 @@ const PAIRS: [string, string][] = [
   ['--muted', '--bg'],
   ['--muted', '--bg-side'],
   ['--accent', '--bg'],
+  ['--danger', '--bg'],
+  ['--danger', '--bg-side'],
   ['--on-accent', '--accent'],
 ];
 
@@ -54,4 +56,10 @@ describe.each(PALETTES.flatMap((p) => (['light', 'dark'] as const).map((m) => [p
 it('the contrast function matches known values', () => {
   expect(contrast('#000000', '#ffffff')).toBeCloseTo(21, 5);
   expect(contrast('#777777', '#ffffff')).toBeCloseTo(4.48, 2);
+});
+
+it.each(PALETTES)('the %s swatch in Settings shows that palette\'s light background, text and accent', (palette) => {
+  const swatch = (n: number) => new RegExp(`\\[data-swatch='${palette}'\\] \\.swatch-colors i:nth-child\\(${n}\\) \\{ background: (#[0-9a-f]{6}); \\}`, 'i').exec(css)?.[1];
+  const c = colours(palette, 'light');
+  expect([swatch(1), swatch(2), swatch(3)]).toEqual([c['--bg'], c['--fg'], c['--accent']]);
 });

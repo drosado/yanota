@@ -7,7 +7,7 @@ import './ui/fonts';
 import { preferences } from './ui/preferences';
 import './ui/styles.css';
 
-preferences.init(); // before the first render, so the page never shows the wrong theme
+preferences.init(); // before the first render
 syncManager.init();
 // Remove empty daily notes, except the one this page load opens.
 void repo.removeEmptyDailies(routeOf(window.location.pathname).replace(/^\/o\//, ''));
