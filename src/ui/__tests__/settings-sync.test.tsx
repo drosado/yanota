@@ -3,7 +3,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, getDropboxAppKey, repo, setDropboxAppKey, syncManager, tokenStore } from '../../app';
-import { BUILTIN_DROPBOX_APP_KEY } from '../../config';
+import { BUILTIN_DROPBOX_APP_KEY, sourceUrl } from '../../config';
 import { finishDropboxAuth, startDropboxAuth, type TokenStore } from '../../core/storage/dropbox';
 import type { MemoryStorage } from '../../core/storage/memory';
 import { DropboxCallback } from '../DropboxCallback';
@@ -261,6 +261,18 @@ describe('Settings page', () => {
     renderAt('/settings');
     act(() => syncManager.syncNow());
     expect(await screen.findByText('Dropbox is down')).toBeInTheDocument();
+  });
+});
+
+describe('Settings → About', () => {
+  it('states the licence and links the source, the GPL text and the third-party licences', async () => {
+    renderAt('/settings');
+    expect(await screen.findByText(/GNU General Public License, version 3 or \(at your\s+option\) any later version/)).toBeInTheDocument();
+    // The exact commit in CI builds (GITHUB_SHA), the repository otherwise.
+    expect(screen.getByRole('link', { name: 'Source code' })).toHaveAttribute('href', sourceUrl());
+    expect(sourceUrl()).toMatch(/^https:\/\/github\.com\/drosado\/yanota(\/tree\/[0-9a-f]{7,40})?$/);
+    expect(screen.getByRole('link', { name: 'GNU GPL v3' })).toHaveAttribute('href', 'https://github.com/drosado/yanota/blob/master/LICENSE');
+    expect(screen.getByRole('link', { name: 'Third-party licences' })).toHaveAttribute('href', '/licenses.txt');
   });
 });
 

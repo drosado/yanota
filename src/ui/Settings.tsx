@@ -11,6 +11,7 @@ import {
   tokenStore,
   useSyncStatus,
 } from '../app';
+import { SOURCE_URL, sourceUrl } from '../config';
 import { exportFileName, exportFiles, exportZip } from '../core/export';
 import { startDropboxAuth } from '../core/storage/dropbox';
 import { downloadFile } from './download';
@@ -108,7 +109,38 @@ export function Settings() {
 
         <AdvancedDropbox />
       </section>
+
+      <About />
     </div>
+  );
+}
+
+function About() {
+  return (
+    <section className="section">
+      <h3>About</h3>
+      <p className="muted">
+        yanota is free software: you can redistribute and modify it under the GNU General Public License, version 3 or (at your
+        option) any later version. It comes with no warranty.
+      </p>
+      <ul className="about-links">
+        <li>
+          <a href={sourceUrl()} target="_blank" rel="noreferrer">
+            Source code
+          </a>
+        </li>
+        <li>
+          <a href={`${SOURCE_URL}/blob/master/LICENSE`} target="_blank" rel="noreferrer">
+            GNU GPL v3
+          </a>
+        </li>
+        <li>
+          <a href={`${import.meta.env.BASE_URL}licenses.txt`} target="_blank" rel="noreferrer">
+            Third-party licences
+          </a>
+        </li>
+      </ul>
+    </section>
   );
 }
 

@@ -205,3 +205,6 @@ code { font-size: 0.9em; background: var(--hover); padding: 1px 4px; border-radi
 .tags-suggest li { padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 0.9em; }
 .tags-suggest li.active { background: var(--hover); }
 .section.tagged h3 .tag-pill { font-size: 0.95em; }
+
+.about-links { display: flex; gap: 16px; list-style: none; padding: 0; margin: 8px 0; }
+.about-links a { color: var(--accent); }
