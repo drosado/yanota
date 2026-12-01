@@ -204,7 +204,8 @@ must fall back to `index.html` for client-side routes such as `/o/<id>` and `/au
 
 CI is GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)), on every pull request
 and push to `master`, with two jobs: **Typecheck, unit tests, build** and **End-to-end tests**
-(uploads Playwright traces when it fails). Both are required checks in the `master` ruleset, so
+(uploads Playwright traces when it fails; retries a failed e2e test once, and a test that then
+passes is listed as flaky in the job log — fix it in a follow-up PR rather than ignoring it). Both are required checks in the `master` ruleset, so
 a pull request cannot merge while either fails. Actions are pinned to commit SHAs with the
 version in a comment; update both together. The workflow token is read-only. There is no release
 process yet. The repository is `drosado/yanota` on GitHub (public), default branch `master`.

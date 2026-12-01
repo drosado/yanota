@@ -15,6 +15,8 @@ export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
   forbidOnly: ci,
+  // One retry in CI: a test that fails and then passes is reported as flaky instead of failing the job.
+  retries: ci ? 1 : 0,
   reporter: ci ? [['list'], ['github']] : [['list']],
   use: {
     baseURL: 'http://localhost:5173',
