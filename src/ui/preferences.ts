@@ -1,6 +1,8 @@
 /** Appearance preferences in the browser: stored per device, applied to <html>, observable. */
 import { useSyncExternalStore } from 'react';
-import { DEFAULT_PREFERENCES, EDITOR_WIDTH_PX, effectiveMode, FONTS, normalizePreferences, type Preferences } from '../core/preferences';
+import { DEFAULT_PREFERENCES, EDITOR_WIDTH_PX, effectiveMode, FONTS, normalizePreferences, SYNCED_KEYS, syncedPart, type Preferences, type SyncedPreferences } from '../core/preferences';
+import { parsePreferencesFile, PREFERENCES_PATH, serializePreferencesFile } from '../core/preferencesFile';
+import type { SettingsChannel } from '../core/sync';
 
 const KEY = 'yanota.preferences';
 
@@ -46,16 +48,143 @@ function show(p: Preferences) {
   for (const l of listeners) l();
 }
 
+// ---------------------------------------------------------------- sync across devices
+
+interface SyncState {
+  enabled: boolean;
+  /** Revision of the remote preferences file last received or uploaded. */
+  rev: string | null;
+  /** Its content, kept even while sync is off, so turning sync on can adopt it. */
+  remote: { prefs: SyncedPreferences; updated: string | null } | null;
+  /** A local change to the synced preferences is waiting to be uploaded. */
+  dirty: boolean;
+  /** When the synced preferences were last changed on this device. */
+  localUpdated: string | null;
+}
+
+const SYNC_KEY = 'yanota.preferences.sync';
+const NO_SYNC: SyncState = { enabled: false, rev: null, remote: null, dirty: false, localUpdated: null };
+
+function loadSyncState(): SyncState {
+  try {
+    const o = JSON.parse(localStorage.getItem(SYNC_KEY) ?? 'null') as Partial<SyncState> | null;
+    if (!o || typeof o !== 'object') return NO_SYNC;
+    const remote = o.remote && typeof o.remote === 'object' ? { prefs: syncedPart(normalizePreferences(o.remote.prefs)), updated: typeof o.remote.updated === 'string' ? o.remote.updated : null } : null;
+    return {
+      enabled: o.enabled === true,
+      rev: typeof o.rev === 'string' ? o.rev : null,
+      remote,
+      dirty: o.dirty === true,
+      localUpdated: typeof o.localUpdated === 'string' ? o.localUpdated : null,
+    };
+  } catch {
+    return NO_SYNC;
+  }
+}
+
+let sync: SyncState = NO_SYNC;
+const syncListeners = new Set<() => void>();
+let requestSync = () => {};
+
+function setSync(next: SyncState) {
+  sync = next;
+  store((s) => s.setItem(SYNC_KEY, JSON.stringify(sync)));
+  for (const l of syncListeners) l();
+}
+
+/** Shows `remote` (the synced part) while keeping this device's text size and page width. */
+function adopt(remote: SyncedPreferences) {
+  const next = normalizePreferences({ ...current, ...remote });
+  show(next);
+  store((s) => s.setItem(KEY, JSON.stringify(next)));
+}
+
+function changedLocally() {
+  if (!sync.enabled) return;
+  setSync({ ...sync, dirty: true, localUpdated: new Date().toISOString() });
+  requestSync();
+}
+
+/** Upload in flight: which local change it carries, so a newer change made meanwhile stays pending. */
+let uploading: string | null = null;
+
+/** The SyncEngine's view of the synced preferences file. */
+export const preferencesChannel: SettingsChannel = {
+  path: PREFERENCES_PATH,
+  get rev() {
+    return sync.rev;
+  },
+  received(content, rev) {
+    const remote = parsePreferencesFile(content);
+    // An unsent local change wins only if it is newer than the remote one.
+    const keepLocal = sync.enabled && sync.dirty && !!sync.localUpdated && (!remote.updated || sync.localUpdated > remote.updated);
+    if (sync.enabled && !keepLocal) adopt(remote.prefs);
+    setSync({ ...sync, rev, remote, dirty: keepLocal });
+  },
+  removed() {
+    setSync({ ...sync, rev: null, remote: null, dirty: sync.enabled, localUpdated: sync.localUpdated ?? new Date().toISOString() });
+  },
+  outgoing() {
+    if (!sync.enabled || !sync.dirty) return null;
+    uploading = sync.localUpdated ?? new Date().toISOString();
+    return { content: serializePreferencesFile(syncedPart(current), uploading), baseRev: sync.rev };
+  },
+  uploaded(rev) {
+    const sent = uploading;
+    uploading = null;
+    setSync({ ...sync, rev, remote: { prefs: syncedPart(current), updated: sent }, dirty: sync.localUpdated !== sent });
+  },
+  reset() {
+    setSync({ ...sync, rev: null, remote: null, dirty: sync.enabled, localUpdated: sync.localUpdated ?? new Date().toISOString() });
+  },
+};
+
+export const preferencesSync = {
+  get: () => sync,
+  /** Turn sync on: adopt the synced preferences if there are any, else upload this device's. */
+  enable() {
+    if (sync.remote) {
+      adopt(sync.remote.prefs);
+      setSync({ ...sync, enabled: true, dirty: false });
+    } else {
+      setSync({ ...sync, enabled: true, dirty: true, localUpdated: new Date().toISOString() });
+    }
+    requestSync();
+  },
+  disable() {
+    setSync({ ...sync, enabled: false, dirty: false });
+  },
+  /** Called when there is something to upload (the app schedules a sync). */
+  onChange(fn: () => void) {
+    requestSync = fn;
+  },
+  subscribe(l: () => void) {
+    syncListeners.add(l);
+    return () => void syncListeners.delete(l);
+  },
+};
+
+export function usePreferencesSync(): SyncState {
+  return useSyncExternalStore(preferencesSync.subscribe, preferencesSync.get);
+}
+
 export const preferences = {
   get: () => current,
   /** Load from storage, apply, and follow the system's light/dark setting and changes made in other tabs. */
   init() {
     current = loadPreferences();
+    sync = loadSyncState();
     applyPreferences(current);
     stopFollowing();
     // Subscribers re-read computed colours (the graph canvas), so they are notified on a system switch too.
     const onSystem = () => show(current);
-    const onStorage = (e: StorageEvent) => e.key === KEY && show(loadPreferences());
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === KEY) show(loadPreferences());
+      if (e.key === SYNC_KEY) {
+        sync = loadSyncState();
+        for (const l of syncListeners) l();
+      }
+    };
     const query = darkQuery();
     query?.addEventListener('change', onSystem);
     window.addEventListener('storage', onStorage);
@@ -66,12 +195,16 @@ export const preferences = {
   },
   set(patch: Partial<Preferences>) {
     const next = normalizePreferences({ ...current, ...patch });
+    const syncedChange = SYNCED_KEYS.some((k) => next[k] !== current[k]);
     show(next);
     store((s) => s.setItem(KEY, JSON.stringify(next)));
+    if (syncedChange) changedLocally();
   },
   reset() {
+    const syncedChange = SYNCED_KEYS.some((k) => DEFAULT_PREFERENCES[k] !== current[k]);
     show(DEFAULT_PREFERENCES);
     store((s) => s.removeItem(KEY));
+    if (syncedChange) changedLocally();
   },
   subscribe(l: () => void) {
     listeners.add(l);

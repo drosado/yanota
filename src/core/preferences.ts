@@ -66,3 +66,11 @@ export function effectiveMode(theme: Theme, systemPrefersDark: boolean): 'light'
 
 /** CSS max-width of the page content for each editor width. */
 export const EDITOR_WIDTH_PX: Record<EditorWidth, number> = { narrow: 680, normal: 820, wide: 1080 };
+
+/** Preferences shared between devices when sync is on; text size and page width stay per device. */
+export const SYNCED_KEYS = ['theme', 'palette', 'uiFont', 'editorFont'] as const;
+export type SyncedPreferences = Pick<Preferences, (typeof SYNCED_KEYS)[number]>;
+
+export function syncedPart(p: Preferences): SyncedPreferences {
+  return { theme: p.theme, palette: p.palette, uiFont: p.uiFont, editorFont: p.editorFont };
+}
