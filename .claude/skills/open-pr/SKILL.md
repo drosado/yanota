@@ -70,30 +70,31 @@ The repository is public (`drosado/yanota`), and there is no CI or pre-commit ho
    (`gh pr edit <number> --add-label "<a>,<b>"`). Note the PR number from the result.
 
 6. **Request the Copilot review, then wait for it.** A draft PR does **not** get an automatic
-   Copilot review, so the review must be requested explicitly. There is no MCP tool for this, the
-   REST `requested_reviewers` endpoint does **not** work for Copilot (it returns 200 while silently
-   ignoring the bot), and this machine's `gh` (2.45) cannot add Copilot with `--add-reviewer`. Use
-   the GraphQL `requestReviews` mutation with the bot's node id instead. Find that id from any
-   earlier PR the bot has reviewed (it is stable per repo):
+   Copilot review, so the review must be requested explicitly. There is no MCP tool for this, and
+   the REST `requested_reviewers` endpoint does **not** work for Copilot (it returns 200 while
+   silently ignoring the bot). Use `gh` (2.106 supports `@copilot` here; 2.45 did not):
+   ```bash
+   gh pr edit <number> --add-reviewer @copilot
+   gh pr view <number> --json reviewRequests --jq '.reviewRequests[].login'
+   ```
+   Confirm Copilot is listed among the requested reviewers. `gh pr create --reviewer` does not
+   accept `@copilot`, which is why the request is a separate call after the PR exists.
+
+   If that command fails (older `gh`), fall back to the GraphQL `requestReviews` mutation with the
+   bot's node id, which you can read from any earlier PR the bot has reviewed (it is stable per
+   repo):
    ```bash
    gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){ repository(owner:$o,name:$r){
      pullRequest(number:$n){ reviews(first:20){ nodes { author { login __typename
      ... on Bot { id } } } } } } }' -f o=drosado -f r=yanota -F n=<an-earlier-pr>
-   ```
-   Then request the review, passing the PR's own node id (`PR_…`, from the create-PR result or
-   `gh pr view <number> --json id`):
-   ```bash
    gh api graphql -f query='mutation($pr:ID!,$b:ID!){ requestReviews(input:{pullRequestId:$pr,
      botIds:[$b], union:true}){ pullRequest { reviewRequests(first:10){ nodes { requestedReviewer {
      __typename ... on Bot { login } } } } } } }' -f pr="<PR_…>" -f b="<BOT_…>"
    ```
-   Confirm `copilot-pull-request-reviewer` appears in the returned `reviewRequests`.
-
-   **If no earlier PR has a Copilot review** (always the case for the repository's first PRs),
-   there is no bot id to use. Ask the user to request Copilot once from the PR page on GitHub
-   (Reviewers → Copilot), then continue with the wait below; the next PR can reuse the bot id
-   from this one. If the user says Copilot review is not available on the account, say so and skip
-   to step 11 rather than polling.
+   The PR's own node id (`PR_…`) comes from `gh pr view <number> --json id`. If neither route
+   works, ask the user to request Copilot from the PR page on GitHub (Reviewers → Copilot); if
+   they say Copilot review is not available on the account, say so and skip to step 11 rather
+   than polling.
 
    Then wait about two minutes and check for the review; if it is still missing, check again every
    ~60s for **at least 10 minutes** until a review by `copilot-pull-request-reviewer[bot]` appears.
