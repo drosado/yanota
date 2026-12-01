@@ -96,7 +96,18 @@ describe('synced preferences, this device', () => {
     vi.setSystemTime(new Date(T(2)));
     preferences.set({ palette: 'nord' }); // changed meanwhile
     ch.uploaded('r1');
+    expect(preferencesSync.get().remote?.prefs.palette).toBe('default'); // what was sent, not the newer change
     expect(parsePreferencesFile(ch.outgoing()!.content).prefs.palette).toBe('nord');
+  });
+
+  it('compares change times as instants, whatever their time zone', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(T(9)));
+    preferencesSync.enable();
+    upload('r1');
+    preferences.set({ palette: 'sepia' }); // 10:09Z
+    ch.received(remoteFile('nord', '2026-12-02T11:05:00+01:00'), 'r2'); // 10:05Z, older
+    expect(preferences.get().palette).toBe('sepia');
   });
 
   it('a deleted remote file is uploaded again; after another account connects too', () => {

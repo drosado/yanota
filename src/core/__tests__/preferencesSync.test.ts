@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PREFERENCES, syncedPart } from '../preferences';
 import { parsePreferencesFile, PREFERENCES_PATH, serializePreferencesFile } from '../preferencesFile';
 import { MemoryStorage } from '../storage/memory';
+import { ConflictError } from '../storage/types';
 import { SyncEngine, type SettingsChannel } from '../sync';
 import { device } from './helpers';
 
@@ -43,6 +44,9 @@ function fakeChannel() {
       calls.push('removed');
       ch.rev = null;
     }),
+    get unsent() {
+      return ch.pending !== null;
+    },
     outgoing: () => (ch.pending ? { content: ch.pending, baseRev: ch.rev } : null),
     uploaded: vi.fn((rev: string) => {
       calls.push('uploaded');
@@ -79,13 +83,27 @@ describe('SyncEngine settings channel', () => {
     expect(ch.calls).toEqual(['received v1', 'received v2']);
   });
 
-  it('other files in the reserved folder are ignored, not imported as notes', async () => {
-    remote.externalWrite('.yanota/something-else.md', '# not a note');
+  it('the preferences file is never an object, even without a channel; other files beside it still are', async () => {
+    remote.externalWrite(PREFERENCES_PATH, '---\ntheme: dark\n---\n');
     const a = device(remote);
-    await new SyncEngine(a.db, remote, undefined, fakeChannel()).sync();
+    await new SyncEngine(a.db, remote).sync();
     expect(await a.db.objects.count()).toBe(0);
-    await new SyncEngine(a.db, remote).sync(); // even without a channel
-    expect(await a.db.objects.count()).toBe(0);
+    remote.externalWrite('.yanota/ideas.md', '# kept by hand');
+    await new SyncEngine(a.db, remote).sync();
+    expect((await a.db.objects.toArray()).map((o) => o.path)).toEqual(['.yanota/ideas.md']);
+  });
+
+  it('an unsent preferences change counts as pending in the sync status', async () => {
+    remote.externalWrite(PREFERENCES_PATH, 'v1');
+    const ch = fakeChannel();
+    const a = device(remote);
+    const engine = new SyncEngine(a.db, remote, undefined, ch);
+    await engine.sync();
+    expect(engine.status.pending).toBe(0);
+    ch.pending = 'mine';
+    vi.spyOn(remote, 'write').mockRejectedValue(new ConflictError(PREFERENCES_PATH));
+    await engine.sync();
+    expect(engine.status).toMatchObject({ state: 'idle', pending: 1 });
   });
 
   it('uploads what the channel has, creating then updating with the revision it last saw', async () => {
@@ -121,6 +139,17 @@ describe('SyncEngine settings channel', () => {
     });
     ch.pending = 'mine';
     await engine.sync();
+    expect(ch.calls).toEqual(['received theirs', 'uploaded']);
+    expect(remote.files.get(PREFERENCES_PATH)!.content).toBe('mine');
+  });
+
+  it('a create that conflicts with a file the incremental listing does not show reads that file, then retries', async () => {
+    remote.externalWrite(PREFERENCES_PATH, 'theirs');
+    const a = device(remote);
+    await new SyncEngine(a.db, remote).sync(); // the cursor now lies past the file
+    const ch = fakeChannel();
+    ch.pending = 'mine';
+    await new SyncEngine(a.db, remote, undefined, ch).sync();
     expect(ch.calls).toEqual(['received theirs', 'uploaded']);
     expect(remote.files.get(PREFERENCES_PATH)!.content).toBe('mine');
   });

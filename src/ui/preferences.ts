@@ -105,8 +105,8 @@ function changedLocally() {
   requestSync();
 }
 
-/** Upload in flight: which local change it carries, so a newer change made meanwhile stays pending. */
-let uploading: string | null = null;
+/** Upload in flight: what it carries and which local change, so a newer change made meanwhile stays pending. */
+let uploading: { prefs: SyncedPreferences; updated: string } | null = null;
 
 /** The SyncEngine's view of the synced preferences file. */
 export const preferencesChannel: SettingsChannel = {
@@ -114,10 +114,13 @@ export const preferencesChannel: SettingsChannel = {
   get rev() {
     return sync.rev;
   },
+  get unsent() {
+    return sync.enabled && sync.dirty;
+  },
   received(content, rev) {
     const remote = parsePreferencesFile(content);
     // An unsent local change wins only if it is newer than the remote one.
-    const keepLocal = sync.enabled && sync.dirty && !!sync.localUpdated && (!remote.updated || sync.localUpdated > remote.updated);
+    const keepLocal = sync.enabled && sync.dirty && !!sync.localUpdated && (!remote.updated || Date.parse(sync.localUpdated) > Date.parse(remote.updated));
     if (sync.enabled && !keepLocal) adopt(remote.prefs);
     setSync({ ...sync, rev, remote, dirty: keepLocal });
   },
@@ -126,13 +129,13 @@ export const preferencesChannel: SettingsChannel = {
   },
   outgoing() {
     if (!sync.enabled || !sync.dirty) return null;
-    uploading = sync.localUpdated ?? new Date().toISOString();
-    return { content: serializePreferencesFile(syncedPart(current), uploading), baseRev: sync.rev };
+    uploading = { prefs: syncedPart(current), updated: sync.localUpdated ?? new Date().toISOString() };
+    return { content: serializePreferencesFile(uploading.prefs, uploading.updated), baseRev: sync.rev };
   },
   uploaded(rev) {
     const sent = uploading;
     uploading = null;
-    setSync({ ...sync, rev, remote: { prefs: syncedPart(current), updated: sent }, dirty: sync.localUpdated !== sent });
+    setSync({ ...sync, rev, remote: sent, dirty: sync.localUpdated !== sent?.updated });
   },
   reset() {
     setSync({ ...sync, rev: null, remote: null, dirty: sync.enabled, localUpdated: sync.localUpdated ?? new Date().toISOString() });
@@ -154,7 +157,7 @@ export const preferencesSync = {
   disable() {
     setSync({ ...sync, enabled: false, dirty: false });
   },
-  /** Called when there is something to upload (the app schedules a sync). */
+  /** Sets the function to call when there is something to upload. */
   onChange(fn: () => void) {
     requestSync = fn;
   },

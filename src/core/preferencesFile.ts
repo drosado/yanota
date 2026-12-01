@@ -5,9 +5,9 @@
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { DEFAULT_PREFERENCES, normalizePreferences, SYNCED_KEYS, syncedPart, type SyncedPreferences } from './preferences';
 
-/** Remote paths under this folder belong to yanota itself and are never objects. */
-export const RESERVED_FOLDER = '.yanota/';
 export const PREFERENCES_PATH = '.yanota/preferences.md';
+/** Remote files that belong to yanota itself and are never objects (lower case). */
+export const RESERVED_PATHS: readonly string[] = [PREFERENCES_PATH];
 
 const NOTE = "yanota's appearance preferences, shared by the devices that have\n\"Sync appearance across devices\" turned on. Edit them in yanota (Settings → Appearance).\n";
 

@@ -138,9 +138,9 @@ reset), then push dirty rows with optimistic concurrency. When both sides change
 wins and the remote version is kept as a "(conflicted copy …)" object; nothing is dropped.
 
 - Remote paths are compared lower-cased (`pathKey`): Dropbox reports deletions in lower case.
-- The `.yanota/` folder in storage is reserved for yanota's own files and never holds objects.
-  The synced appearance preferences (`.yanota/preferences.md`) reach the engine through a
-  `SettingsChannel`; the newer change (`updated`) wins, with no conflicted copy.
+- yanota's own files in storage (`RESERVED_PATHS`, so far `.yanota/preferences.md`) are never
+  objects. The synced appearance preferences reach the engine through a `SettingsChannel`; the
+  newer change (`updated`) wins, with no conflicted copy.
 - Any merge decision is made inside a transaction that re-reads the local row *after* the remote
   read; a decision based on a row read before a network call can overwrite edits made meanwhile.
 - A new backend: implement `RemoteStorage`, test it with mocked `fetch` like
