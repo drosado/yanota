@@ -134,6 +134,9 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
       empty daily notes are deleted (on leaving the day and at startup), and the calendar
       marks only days whose note has content
 
+- [x] Export: Settings → Backup downloads every object as Markdown in a .zip, at the same paths
+      as in remote storage (`core/export.ts`)
+
 **Next, in this order (agreed 2026-12-01)**
 1. ✅ CI: GitHub Actions running typecheck, unit/component and e2e tests on pull requests,
    required to pass before merging into `master`
@@ -162,6 +165,6 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
 
 **Phase 3**
 - User-defined object types (schemas stored as data, schema editor UI)
-- Additional storage adapters: S3, local folder (Tauri); export
+- Additional storage adapters: S3, local folder (Tauri); import of an export zip
 - Attachments / images (stored next to objects in the remote)
 - Import from Joplin (markdown format)
