@@ -139,6 +139,17 @@ export class DropboxStorage implements RemoteStorage {
     return res.json() as Promise<T>;
   }
 
+  /** The app key and the account: each App-folder app has its own folder in the account. */
+  async accountId(): Promise<string> {
+    const { account_id } = await this.rpc<{ account_id: string }>('users/get_current_account', null);
+    return `${this.appKey}:${account_id}`;
+  }
+
+  /** Revoke the current access token (and with it the refresh token's grant) at Dropbox. */
+  async revoke(): Promise<void> {
+    await this.rpc('auth/token/revoke', null);
+  }
+
   async list(cursor?: string): Promise<ChangeSet> {
     type Entry = { '.tag': 'file' | 'folder' | 'deleted'; path_display?: string; path_lower?: string; rev?: string };
     type Page = { entries: Entry[]; cursor: string; has_more: boolean };

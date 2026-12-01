@@ -39,17 +39,17 @@ First e2e run: `npx playwright install chromium`. If Chromium fails with a missi
 
 yanota works fully offline/local-only (data in the browser's IndexedDB) until you connect Dropbox.
 
-## Connect Dropbox (one-time)
+## Connect Dropbox
 
-1. Create an app at <https://www.dropbox.com/developers/apps>: **Scoped access**, **App folder**.
-2. Permissions tab: enable `files.metadata.read`, `files.content.read`, `files.content.write` → Submit.
-3. Settings tab → OAuth 2 → Redirect URIs: add `http://localhost:5173/auth/dropbox`
-   (open the app via `localhost`, not `127.0.0.1`, so the redirect matches).
-4. In yanota → ⚙ Settings, paste the **App key** and click **Connect Dropbox**.
-   (Or put `VITE_DROPBOX_APP_KEY=…` in `.env.local`.)
+In yanota → **⚙ Settings → Connect Dropbox**, sign in to Dropbox and allow access. yanota can only
+read and write its own folder under `Dropbox/Apps/`, where every object is a Markdown file
+(`notes/`, `tasks/`, `people/`, `daily/2026-11-27.md`, …). You can edit them with any editor;
+Markdown files you add there are imported too. **Disconnect** revokes yanota's access.
 
-Files appear in `Dropbox/Apps/<app name>/` (`notes/`, `tasks/`, `people/`, `daily/2026-11-27.md`, …).
-You can edit them with any editor; Markdown files you add there are imported too.
+Running your own copy at another address? Register your own Dropbox app (Scoped access, App
+folder; permissions `files.metadata.read`, `files.content.read`, `files.content.write`; your
+`…/auth/dropbox` redirect URI) and build with `VITE_DROPBOX_APP_KEY=<your key>`, or set the key
+per browser under Settings → Advanced.
 
 ## Using it
 

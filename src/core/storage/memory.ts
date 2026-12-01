@@ -9,6 +9,12 @@ interface Change {
 
 export class MemoryStorage implements RemoteStorage {
   readonly kind = 'memory';
+
+  constructor(readonly account = 'memory-account') {}
+
+  async accountId() {
+    return this.account;
+  }
   files = new Map<string, { content: string; rev: string }>();
   private log: Change[] = [];
   private seq = 0;

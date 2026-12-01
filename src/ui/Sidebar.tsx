@@ -28,6 +28,7 @@ export function Sidebar({ onSearch }: { onSearch: () => void }) {
         <NavLink to={`/o/${dailyId(todayISO())}`}>☀️ Today</NavLink>
         <NavLink to="/calendar">🗓️ Calendar</NavLink>
         <NavLink to="/graph">🕸️ Graph</NavLink>
+        <NavLink to="/settings">⚙️ Settings</NavLink>
       </div>
 
       <div className="nav-label">Objects</div>

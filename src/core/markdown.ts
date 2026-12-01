@@ -4,6 +4,8 @@ import { typeForFolder, type PropValue, type YObject } from './types';
 
 const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 const RESERVED = ['id', 'type', 'title', 'created', 'updated'] as const;
+/** Assigning this key replaces an object's prototype instead of adding a field; files are untrusted input. */
+const UNSAFE_KEYS = new Set(['__proto__']);
 
 export function serializeObject(obj: YObject): string {
   const head: Record<string, unknown> = {
@@ -57,7 +59,7 @@ export function parseObject(content: string, path: string): YObject {
 
   const props: Record<string, PropValue> = {};
   for (const [k, v] of Object.entries(head)) {
-    if ((RESERVED as readonly string[]).includes(k)) continue;
+    if ((RESERVED as readonly string[]).includes(k) || UNSAFE_KEYS.has(k)) continue;
     props[k] = toPropValue(v);
   }
 

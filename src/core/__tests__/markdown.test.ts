@@ -111,3 +111,19 @@ describe('markdown edge cases', () => {
     expect(parseObject('---\ntype: person\n---\n', 'notes/a.md').type).toBe('person');
   });
 });
+
+describe('untrusted front matter', () => {
+  it('ignores __proto__ (it would replace the fields object\'s prototype)', () => {
+    const o = parseObject('---\nid: A\n__proto__: [1, 2]\nstatus: ok\n---\n', 'notes/a.md');
+    expect(Object.getPrototypeOf(o.props)).toBe(Object.prototype);
+    expect(Object.keys(o.props)).toEqual(['status']);
+    expect(({} as Record<string, unknown>)[0]).toBeUndefined();
+  });
+
+  it('keeps fields named constructor or prototype as ordinary data, through a round-trip', () => {
+    const o = parseObject('---\nid: A\ntype: note\ntitle: t\nconstructor: Alice\nprototype: v2\n---\n', 'notes/a.md');
+    expect(o.props).toEqual({ constructor: 'Alice', prototype: 'v2' });
+    expect(Object.getPrototypeOf(o.props)).toBe(Object.prototype);
+    expect(parseObject(serializeObject(o), 'notes/a.md').props).toEqual({ constructor: 'Alice', prototype: 'v2' });
+  });
+});

@@ -63,7 +63,7 @@ case-insensitively (`Repo.ensureTag`); deleting a tag removes it from all object
 Known limitation: the same new tag created on two devices while offline becomes two tags
 (a future merge action can fold them together).
 
-### Remote file layout (Dropbox: `/Apps/yanota/`)
+### Remote file layout (Dropbox: `/Apps/<app name>/`)
 
 ```
 notes/01JD8X….md        people/01JD8Y….md      tasks/…      meetings/…
@@ -141,11 +141,12 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
 1. ✅ CI: GitHub Actions running typecheck, unit/component and e2e tests on pull requests,
    required to pass before merging into `master`
 2. ✅ Hosting on GitHub Pages (https://drosado.github.io/yanota/, deployed by CI from `master`);
-   next, a Dropbox security review and one-click connect: a
+   ✅ Dropbox security review and one-click connect: a
    built-in yanota app key (a PKCE public client, so the key is not a secret) so users never
    create a Dropbox app themselves, token revocation on disconnect, a Content-Security-Policy;
    decide on an own domain, since the Pages origin `drosado.github.io` is shared with any other
-   site published there
+   site published there (accepted for now). Also fixed in the review: switching Dropbox accounts
+   no longer deletes local notes; untrusted front-matter keys are ignored
 3. Preferences: themes, colour palettes, fonts; per device, with optional sync
 4. Google sign-in, then a Google Drive adapter (`drive.file` scope: only files yanota
    creates), then Google Calendar: import events as meeting objects (read-only access),
@@ -162,6 +163,7 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
 - `[[` / `@` inline mention autocomplete in the editor
 - Task views (by status / due / project), embedded object queries in pages
 - Filter lists by tag; merge duplicate tags
+- Distinct generated colour per tag (today a new tag hashes its name onto 8 colours, so tags often share one)
 
 **Phase 3**
 - User-defined object types (schemas stored as data, schema editor UI)

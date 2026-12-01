@@ -23,10 +23,12 @@ export interface SyncStatus {
 }
 
 const CURSOR_KEY = (kind: string) => `sync.cursor.${kind}`;
+const ACCOUNT_KEY = (kind: string) => `sync.account.${kind}`;
 
 export class SyncEngine {
   private running: Promise<void> | null = null;
   private again = false;
+  private account: string | undefined;
   private listeners = new Set<(s: SyncStatus) => void>();
   status: SyncStatus = { state: 'idle', lastSync: null, error: null, pending: 0 };
 
@@ -69,6 +71,7 @@ export class SyncEngine {
   private async runOnce() {
     this.setStatus({ state: 'syncing', error: null });
     try {
+      await this.checkAccount();
       await this.pull();
       const conflicted = await this.push();
       if (conflicted) {
@@ -85,6 +88,29 @@ export class SyncEngine {
       this.setStatus({ state: unauthorized ? 'unauthorized' : 'error', error: e instanceof Error ? e.message : String(e) });
       throw e;
     }
+  }
+
+  /**
+   * When the storage now belongs to a different account than the one last synced with, forget
+   * the old account's sync state: every local object is uploaded to the new account as new, and
+   * deletions pending for the old account are dropped.
+   */
+  private async checkAccount(): Promise<void> {
+    if (!this.remote.accountId) return;
+    const key = ACCOUNT_KEY(this.remote.kind);
+    // The account cannot change for one storage instance: ask once per engine.
+    this.account ??= await this.remote.accountId();
+    const current = this.account;
+    await this.db.transaction('rw', this.db.objects, this.db.meta, async () => {
+      const previous = await getMeta<string>(this.db, key);
+      if (previous === current) return;
+      if (previous !== undefined) {
+        await this.db.objects.filter((o) => o.deleted === 1).delete();
+        await this.db.objects.toCollection().modify({ remoteRev: null, dirty: 1 });
+        await this.db.meta.delete(CURSOR_KEY(this.remote.kind));
+      }
+      await setMeta(this.db, key, current);
+    });
   }
 
   async pull(): Promise<void> {

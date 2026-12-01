@@ -165,12 +165,31 @@ wins and the remote version is kept as a "(conflicted copy …)" object; nothing
   main bundle.
 
 ### Configuration and secrets
-There is no backend and no secret: Dropbox uses OAuth 2 with PKCE and an *App folder* app, so the
-app key is public. The key comes from Settings (`localStorage`) or `VITE_DROPBOX_APP_KEY` in
-`.env.local` (git-ignored); tokens live in `localStorage`. The redirect URI is
-`<origin><base>auth/dropbox` (`https://drosado.github.io/yanota/auth/dropbox` when hosted) and must match the Dropbox app's settings exactly, so open the dev server
-as `localhost:5173`, not `127.0.0.1`. Tests never reach Dropbox: unit tests mock `fetch`, and e2e
-tests intercept the Dropbox endpoints with `FakeDropbox`.
+There is no backend and no secret: Dropbox uses OAuth 2 with PKCE and an *App folder* app, so an
+app key identifies the application, not a user, and is public. yanota's own key is
+`BUILTIN_DROPBOX_APP_KEY` in [src/config.ts](src/config.ts); a build can replace it with
+`VITE_DROPBOX_APP_KEY` (for copies deployed at another address, which need their own Dropbox app),
+and a browser can override it under Settings → Advanced (`localStorage`). The redirect URI is
+`<origin><base>auth/dropbox` (`https://drosado.github.io/yanota/auth/dropbox` when hosted) and must
+be registered in the Dropbox app exactly, so open the dev server as `localhost:5173`, not
+`127.0.0.1`.
+
+Security rules for this code:
+- Production builds carry a Content-Security-Policy (`CSP` in [vite.config.ts](vite.config.ts)):
+  scripts only from the origin, network only to the origin and Dropbox's API hosts. A new external
+  service (e.g. Google) must be added to `connect-src` deliberately; never add `'unsafe-eval'` or
+  inline scripts. `index.html` sets `referrer` to `no-referrer`.
+- Tokens are in `localStorage`, readable by any script on the origin; the CSP is what keeps foreign
+  scripts out. Disconnect revokes the token at Dropbox, and reconnecting revokes the previous one.
+- The sync engine records the storage account (`RemoteStorage.accountId`, for Dropbox the app key
+  and the account, since each app has its own folder); when a different account or app connects, local objects are uploaded to it as new instead of being matched against its
+  listing (which would read as "everything was deleted").
+- Files from storage are untrusted input: a `__proto__` front-matter key is ignored (assigning it
+  would replace the fields object's prototype; every other key is kept, per the file contract), and the editor neutralizes dangerous link
+  schemes and raw HTML ([src/ui/__tests__/security.test.tsx](src/ui/__tests__/security.test.tsx)).
+
+Tests never reach Dropbox: unit tests mock `fetch`, and e2e tests intercept the Dropbox endpoints
+with `FakeDropbox`.
 
 ## Tests
 

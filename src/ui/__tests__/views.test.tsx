@@ -176,6 +176,14 @@ describe('sidebar & quick switcher', () => {
     expect(screen.queryByPlaceholderText('Search or create…')).toBeNull();
   });
 
+  it('the sidebar links to Settings', async () => {
+    const user = userEvent.setup();
+    renderAt('/calendar');
+    await user.click(within(screen.getByRole('navigation')).getByRole('link', { name: /⚙️ Settings/ }));
+    expect(location()).toBe('/settings');
+    expect(await screen.findByRole('heading', { name: '⚙️ Settings' })).toBeInTheDocument();
+  });
+
   it('the search button opens the switcher', async () => {
     const user = userEvent.setup();
     renderAt('/calendar');

@@ -1,5 +1,6 @@
 /** App singletons: local database, repository and the sync manager (Dropbox for now). */
 import { useSyncExternalStore } from 'react';
+import { BUILTIN_DROPBOX_APP_KEY } from './config';
 import { createDb } from './core/db';
 import { Repo } from './core/repo';
 import { DropboxStorage, type DropboxTokens, type TokenStore } from './core/storage/dropbox';
@@ -29,12 +30,23 @@ export function appUrl(route: string, origin: string = window.location.origin, b
 
 export const dropboxRedirectUri = () => appUrl('/auth/dropbox');
 
+/** The app key used to connect: a per-browser override, else the build's key, else yanota's own. */
 export function getDropboxAppKey(): string {
-  return localStorage.getItem(APP_KEY) || (import.meta.env.VITE_DROPBOX_APP_KEY as string | undefined) || '';
+  return getDropboxAppKeyOverride() || buildDropboxAppKey();
+}
+
+/** The key this build was made with (VITE_DROPBOX_APP_KEY for self-hosted copies) or yanota's own. */
+export function buildDropboxAppKey(): string {
+  return (import.meta.env.VITE_DROPBOX_APP_KEY as string | undefined) || BUILTIN_DROPBOX_APP_KEY;
+}
+
+/** Per-browser override (Settings → Advanced); empty when not set. */
+export function getDropboxAppKeyOverride(): string {
+  return localStorage.getItem(APP_KEY) ?? '';
 }
 
 export function setDropboxAppKey(key: string) {
-  if (key) localStorage.setItem(APP_KEY, key.trim());
+  if (key.trim()) localStorage.setItem(APP_KEY, key.trim());
   else localStorage.removeItem(APP_KEY);
 }
 
@@ -57,6 +69,8 @@ class SyncManager {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private listeners = new Set<() => void>();
   status: AppSyncStatus = LOCAL_ONLY;
+  /** The app key the current tokens are used with; refreshing a token needs the key it was issued for. */
+  appKey: string | null = null;
 
   private emit(s: AppSyncStatus) {
     this.status = s;
@@ -74,15 +88,25 @@ class SyncManager {
     this.engine = null;
     const key = getDropboxAppKey();
     if (!key || !tokenStore.load()) {
+      this.appKey = null;
       this.emit(LOCAL_ONLY);
       return;
     }
+    this.appKey = key;
     this.engine = new SyncEngine(db, new DropboxStorage(key, tokenStore));
     this.unsub = this.engine.subscribe((s) => this.emit({ ...s, connected: true }));
     this.syncNow();
   }
 
-  disconnect() {
+  /**
+   * Revoke the token at Dropbox (best effort: offline or already revoked still disconnects),
+   * then forget it. Local notes and the sync state stay, so reconnecting resumes.
+   */
+  async disconnect() {
+    const key = this.appKey ?? getDropboxAppKey();
+    if (key && tokenStore.load()) {
+      await new DropboxStorage(key, tokenStore).revoke().catch((e) => console.warn('[yanota] token revocation failed', e));
+    }
     tokenStore.save(null);
     this.connect();
   }
