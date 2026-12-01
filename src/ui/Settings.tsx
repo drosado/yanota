@@ -11,7 +11,7 @@ import {
   tokenStore,
   useSyncStatus,
 } from '../app';
-import { SOURCE_URL } from '../config';
+import { SOURCE_URL, sourceUrl } from '../config';
 import { exportFileName, exportFiles, exportZip } from '../core/export';
 import { startDropboxAuth } from '../core/storage/dropbox';
 import { downloadFile } from './download';
@@ -125,7 +125,7 @@ function About() {
       </p>
       <ul className="about-links">
         <li>
-          <a href={SOURCE_URL} target="_blank" rel="noreferrer">
+          <a href={sourceUrl()} target="_blank" rel="noreferrer">
             Source code
           </a>
         </li>

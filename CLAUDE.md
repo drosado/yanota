@@ -254,7 +254,10 @@ Rosado. A new dependency must have a GPLv3-compatible licence (MIT, ISC, BSD, Ap
 fonts, LGPL/GPL v3; not GPLv2-only, not proprietary or "non-commercial"); check before adding it.
 The production build writes `licenses.txt` (the `yanota-licenses` plugin in
 [vite.config.ts](vite.config.ts)) with the licence of every third-party package in the bundle; a
-package without a licence file needs its text in [licenses/](licenses/), or the build fails.
+package without a licence file needs its text in [licenses/](licenses/), or the build fails. The
+plugin reads the modules of the JS chunks only: third-party files emitted as assets (fonts, images)
+need their licences added to it when such assets are introduced. The "Source code" link points at
+the exact commit of CI builds (`GITHUB_SHA`, via `sourceUrl()`).
 Settings → About links the source code, which is how the hosted app offers its source.
 
 ## Pinned-dependency gotchas

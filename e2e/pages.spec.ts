@@ -83,5 +83,6 @@ test('the build ships licenses.txt with every bundled package\'s licence, linked
   const text = await res.text();
   expect(text).toMatch(/^yanota — Copyright \(C\) 2026 Daniel Rosado\nLicensed under the GNU General Public License, version 3/);
   for (const pkg of ['react ', 'dexie ', '@tiptap/core ', 'fflate ', 'bezier-js ']) expect(text).toContain(`\n${pkg}`);
+  expect(text).toContain('Copyright (c) 2014-2017 David Fahlander'); // dexie's Apache-2.0 NOTICE
   expect(text).not.toContain('no licence file');
 });

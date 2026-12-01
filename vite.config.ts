@@ -3,9 +3,10 @@ import react from '@vitejs/plugin-react';
 import { copyFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { Plugin } from 'vite';
+import { sourceUrl } from './src/config';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-import type { Plugin } from 'vite';
 
 /** GitHub Pages serves 404.html for unknown paths: a copy of index.html lets deep links load the app. */
 function spaFallback(): Plugin {
@@ -74,19 +75,31 @@ function thirdPartyLicenses(): Plugin {
         }
       }
       const sections = [...dirs].map((dir) => {
-        const pkg = JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8')) as { name: string; version: string; license?: unknown };
-        const file = readdirSync(dir).find((f) => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(f));
+        const pkg = JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8')) as {
+          name: string;
+          version: string;
+          license?: string | { type?: string };
+          licenses?: { type?: string }[];
+        };
+        const entries = readdirSync(dir).sort();
+        // Every licence file (dual-licensed packages ship LICENSE-MIT and LICENSE-APACHE), plus the
+        // NOTICE file that Apache-2.0 section 4(d) requires redistributions to carry.
+        const files = entries.filter((f) => /^(licen[cs]e|copying)([.-][\w.-]*)?$/i.test(f) && !/\.([cm]?[jt]s|json|map)$/i.test(f));
+        const notices = entries.filter((f) => /^notice(\.(md|txt))?$/i.test(f));
         const fallback = resolve(__dirname, 'licenses', `${pkg.name.replace('/', '__')}.txt`);
-        const source = file ? resolve(dir, file) : existsSync(fallback) ? fallback : null;
-        if (!source) this.error(`${pkg.name} ships no licence file: add its licence text to licenses/ (see licenses/README.md)`);
-        const text = readFileSync(source, 'utf8').trim();
-        return { name: pkg.name, body: `${pkg.name} ${pkg.version}\nLicense: ${String(pkg.license ?? 'unknown')}\n\n${text}` };
+        const sources = files.length ? files.map((f) => resolve(dir, f)) : existsSync(fallback) ? [fallback] : [];
+        if (!sources.length) this.error(`${pkg.name} ships no licence file: add its licence text to licenses/ (see licenses/README.md)`);
+        const text = [...sources, ...notices.map((f) => resolve(dir, f))].map((f) => readFileSync(f, 'utf8').trim()).join('\n\n');
+        const license =
+          typeof pkg.license === 'string' ? pkg.license
+          : pkg.license?.type ?? (pkg.licenses?.map((l) => l.type).filter(Boolean).join(' OR ') || 'unknown');
+        return { name: pkg.name, body: `${pkg.name} ${pkg.version}\nLicense: ${license}\n\n${text}` };
       });
       sections.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
       const header = [
         'yanota — Copyright (C) 2026 Daniel Rosado',
         'Licensed under the GNU General Public License, version 3 or (at your option) any later version.',
-        'Source code: https://github.com/drosado/yanota',
+        `Source code: ${sourceUrl(SOURCE_REVISION)}`,
         '',
         `This build includes the following ${sections.length} third-party packages.`,
       ].join('\n');
@@ -96,9 +109,12 @@ function thirdPartyLicenses(): Plugin {
   };
 }
 
+const SOURCE_REVISION = process.env.GITHUB_SHA ?? '';
+
 export default defineConfig({
   // `/` locally; the GitHub Pages build sets BASE_PATH=/yanota/.
   base: process.env.BASE_PATH ?? '/',
+  define: { __SOURCE_REVISION__: JSON.stringify(SOURCE_REVISION) },
   plugins: [react(), spaFallback(), contentSecurityPolicy(), thirdPartyLicenses()],
   server: { port: 5173, strictPort: true },
   test: {
