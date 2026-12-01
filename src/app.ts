@@ -69,6 +69,8 @@ class SyncManager {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private listeners = new Set<() => void>();
   status: AppSyncStatus = LOCAL_ONLY;
+  /** The app key the current tokens are used with; refreshing a token needs the key it was issued for. */
+  appKey: string | null = null;
 
   private emit(s: AppSyncStatus) {
     this.status = s;
@@ -86,9 +88,11 @@ class SyncManager {
     this.engine = null;
     const key = getDropboxAppKey();
     if (!key || !tokenStore.load()) {
+      this.appKey = null;
       this.emit(LOCAL_ONLY);
       return;
     }
+    this.appKey = key;
     this.engine = new SyncEngine(db, new DropboxStorage(key, tokenStore));
     this.unsub = this.engine.subscribe((s) => this.emit({ ...s, connected: true }));
     this.syncNow();
@@ -99,7 +103,7 @@ class SyncManager {
    * then forget it. Local notes and the sync state stay, so reconnecting resumes.
    */
   async disconnect() {
-    const key = getDropboxAppKey();
+    const key = this.appKey ?? getDropboxAppKey();
     if (key && tokenStore.load()) {
       await new DropboxStorage(key, tokenStore).revoke().catch((e) => console.warn('[yanota] token revocation failed', e));
     }

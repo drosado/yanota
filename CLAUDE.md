@@ -181,11 +181,11 @@ Security rules for this code:
   inline scripts. `index.html` sets `referrer` to `no-referrer`.
 - Tokens are in `localStorage`, readable by any script on the origin; the CSP is what keeps foreign
   scripts out. Disconnect revokes the token at Dropbox, and reconnecting revokes the previous one.
-- The sync engine records the storage account (`RemoteStorage.accountId`); when a different
-  account connects, local objects are uploaded to it as new instead of being matched against its
+- The sync engine records the storage account (`RemoteStorage.accountId`, for Dropbox the app key
+  and the account, since each app has its own folder); when a different account or app connects, local objects are uploaded to it as new instead of being matched against its
   listing (which would read as "everything was deleted").
-- Files from storage are untrusted input: front-matter keys that reach object internals
-  (`__proto__`, `constructor`, `prototype`) are ignored, and the editor neutralizes dangerous link
+- Files from storage are untrusted input: a `__proto__` front-matter key is ignored (assigning it
+  would replace the fields object's prototype; every other key is kept, per the file contract), and the editor neutralizes dangerous link
   schemes and raw HTML ([src/ui/__tests__/security.test.tsx](src/ui/__tests__/security.test.tsx)).
 
 Tests never reach Dropbox: unit tests mock `fetch`, and e2e tests intercept the Dropbox endpoints

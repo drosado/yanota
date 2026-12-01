@@ -20,8 +20,14 @@ export function Settings() {
   const connected = !!tokenStore.load();
   const appKey = getDropboxAppKey();
   const [busy, setBusy] = useState(false);
+  const [connectError, setConnectError] = useState<string | null>(null);
 
-  const connect = () => startDropboxAuth(getDropboxAppKey(), dropboxRedirectUri());
+  const connect = () => {
+    setConnectError(null);
+    startDropboxAuth(getDropboxAppKey(), dropboxRedirectUri()).catch((e) =>
+      setConnectError(`Could not start the Dropbox sign-in: ${e instanceof Error ? e.message : String(e)}`),
+    );
+  };
 
   const disconnect = async () => {
     setBusy(true);
@@ -95,6 +101,7 @@ export function Settings() {
             </button>
           )}
         </div>
+        {connectError && <div className="error">{connectError}</div>}
         {connected && (
           <p className="muted small">Disconnecting revokes yanota's access at Dropbox; your notes stay in this browser and in Dropbox.</p>
         )}
@@ -119,7 +126,7 @@ function AdvancedDropbox() {
       <summary>Advanced: use your own Dropbox app</summary>
       <p className="muted">
         Only needed if you run your own copy of yanota at another address. This browser then connects through your app instead of
-        yanota&apos;s ({buildDropboxAppKey() ? <code>{buildDropboxAppKey()}</code> : 'none in this build'}).
+        yanota&apos;s (<code>{buildDropboxAppKey()}</code>).
       </p>
       <ol>
         <li>

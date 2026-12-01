@@ -4,8 +4,8 @@ import { typeForFolder, type PropValue, type YObject } from './types';
 
 const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 const RESERVED = ['id', 'type', 'title', 'created', 'updated'] as const;
-/** Keys that would reach JavaScript object internals; files are untrusted input. */
-const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+/** Assigning this key replaces an object's prototype instead of adding a field; files are untrusted input. */
+const UNSAFE_KEYS = new Set(['__proto__']);
 
 export function serializeObject(obj: YObject): string {
   const head: Record<string, unknown> = {

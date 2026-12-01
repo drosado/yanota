@@ -19,7 +19,7 @@ vi.mock('../../core/storage/dropbox', async (importOriginal) => {
   const { MemoryStorage } = await import('../../core/storage/memory');
   return {
     ...(await importOriginal<object>()),
-    startDropboxAuth: vi.fn(),
+    startDropboxAuth: vi.fn(async () => {}),
     finishDropboxAuth: vi.fn(),
     DropboxStorage: class extends MemoryStorage {
       constructor(
@@ -183,6 +183,14 @@ describe('Settings page', () => {
     await user.click(connect);
     expect(startDropboxAuth).toHaveBeenCalledWith(BUILTIN_DROPBOX_APP_KEY, `${window.location.origin}/auth/dropbox`);
     expect(screen.getByText(/Not connected: notes are only in this browser/)).toBeInTheDocument();
+  });
+
+  it('shows why Connect Dropbox failed instead of doing nothing', async () => {
+    vi.mocked(startDropboxAuth).mockRejectedValueOnce(new Error('crypto.subtle is undefined'));
+    const user = userEvent.setup();
+    renderAt('/settings');
+    await user.click(await screen.findByRole('button', { name: 'Connect Dropbox' }));
+    expect(await screen.findByText(/Could not start the Dropbox sign-in: crypto.subtle is undefined/)).toBeInTheDocument();
   });
 
   it('Advanced: a per-browser app key overrides the built-in one, and can be cleared', async () => {

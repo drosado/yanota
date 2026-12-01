@@ -28,6 +28,7 @@ const ACCOUNT_KEY = (kind: string) => `sync.account.${kind}`;
 export class SyncEngine {
   private running: Promise<void> | null = null;
   private again = false;
+  private account: string | undefined;
   private listeners = new Set<(s: SyncStatus) => void>();
   status: SyncStatus = { state: 'idle', lastSync: null, error: null, pending: 0 };
 
@@ -92,22 +93,24 @@ export class SyncEngine {
   /**
    * When the storage now belongs to a different account than the one last synced with, forget
    * the old account's sync state: every local object is uploaded to the new account as new, and
-   * deletions pending for the old account are dropped. Without this, a full listing of the new
-   * (empty) account would read as "everything was deleted remotely".
+   * deletions pending for the old account are dropped.
    */
   private async checkAccount(): Promise<void> {
     if (!this.remote.accountId) return;
     const key = ACCOUNT_KEY(this.remote.kind);
-    const current = await this.remote.accountId();
-    const previous = await getMeta<string>(this.db, key);
-    if (previous !== undefined && previous !== current) {
-      await this.db.transaction('rw', this.db.objects, this.db.meta, async () => {
+    // The account cannot change for one storage instance: ask once per engine.
+    this.account ??= await this.remote.accountId();
+    const current = this.account;
+    await this.db.transaction('rw', this.db.objects, this.db.meta, async () => {
+      const previous = await getMeta<string>(this.db, key);
+      if (previous === current) return;
+      if (previous !== undefined) {
         await this.db.objects.filter((o) => o.deleted === 1).delete();
         await this.db.objects.toCollection().modify({ remoteRev: null, dirty: 1 });
         await this.db.meta.delete(CURSOR_KEY(this.remote.kind));
-      });
-    }
-    if (previous !== current) await setMeta(this.db, key, current);
+      }
+      await setMeta(this.db, key, current);
+    });
   }
 
   async pull(): Promise<void> {

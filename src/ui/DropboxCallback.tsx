@@ -15,10 +15,11 @@ export function DropboxCallback() {
       .then((tokens) => {
         // Reconnecting replaces an earlier grant: revoke it (best effort) so it cannot be used again.
         const previous = tokenStore.load();
+        const previousKey = syncManager.appKey ?? getDropboxAppKey();
         tokenStore.save(tokens);
         if (previous && previous.refreshToken !== tokens.refreshToken) {
           let old: DropboxTokens | null = previous;
-          void new DropboxStorage(getDropboxAppKey(), { load: () => old, save: (t) => void (old = t) })
+          void new DropboxStorage(previousKey, { load: () => old, save: (t) => void (old = t) })
             .revoke()
             .catch((e) => console.warn('[yanota] revoking the previous token failed', e));
         }
