@@ -1,6 +1,9 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { db, dropboxRedirectUri, getDropboxAppKey, setDropboxAppKey, syncManager, tokenStore, useSyncStatus } from '../app';
+import { exportFileName, exportFiles, exportZip } from '../core/export';
 import { startDropboxAuth } from '../core/storage/dropbox';
+import { downloadFile } from './download';
 
 export function Settings() {
   const status = useSyncStatus();
@@ -26,6 +29,8 @@ export function Settings() {
   return (
     <div className="page">
       <h1>⚙️ Settings</h1>
+
+      <Backup />
 
       <section className="section">
         <h3>Storage · Dropbox</h3>
@@ -109,5 +114,27 @@ export function Settings() {
         </ul>
       </section>
     </div>
+  );
+}
+
+function Backup() {
+  const count = useLiveQuery(() => db.objects.filter((o) => !o.deleted).count(), []);
+  const exportAll = async () => {
+    const files = exportFiles(await db.objects.toArray());
+    downloadFile(exportFileName(), exportZip(files), 'application/zip');
+  };
+  return (
+    <section className="section">
+      <h3>Backup</h3>
+      <p className="muted">
+        {count === undefined ? '…' : `${count} object${count === 1 ? '' : 's'}`} in this browser. Export downloads them as
+        Markdown files in a .zip, in the same folders as in Dropbox.
+      </p>
+      <div className="row">
+        <button className="primary" onClick={exportAll} disabled={!count}>
+          Export as .zip
+        </button>
+      </div>
+    </section>
   );
 }

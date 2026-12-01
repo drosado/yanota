@@ -63,3 +63,6 @@ You can edit them with any editor; Markdown files you add there are imported too
   recolor or delete it there.
 - **Calendar**: daily notes, meetings (start), task/project deadlines; click a day to open its daily note.
 - **Graph**: all linked objects, or the neighbourhood of one object (🕸️ Graph button on any page).
+- **Backup**: ⚙ Settings → *Export as .zip* downloads every object as a Markdown file, in the same
+  folders as in Dropbox. Until Dropbox is connected, your notes exist only in this browser, so
+  export now and then.
