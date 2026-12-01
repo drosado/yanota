@@ -137,7 +137,8 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
 **Next, in this order (agreed 2026-12-01)**
 1. ✅ CI: GitHub Actions running typecheck, unit/component and e2e tests on pull requests,
    required to pass before merging into `master`
-2. Hosting on GitHub Pages, then a Dropbox security review and one-click connect: a
+2. ✅ Hosting on GitHub Pages (https://drosado.github.io/yanota/, deployed by CI from `master`);
+   next, a Dropbox security review and one-click connect: a
    built-in yanota app key (a PKCE public client, so the key is not a secret) so users never
    create a Dropbox app themselves, token revocation on disconnect, a Content-Security-Policy
 3. Preferences: themes, colour palettes, fonts; per device, with optional sync

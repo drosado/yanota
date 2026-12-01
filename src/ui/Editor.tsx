@@ -9,7 +9,7 @@ import { BubbleMenu } from '@tiptap/react/menus';
 import Placeholder from '@tiptap/extension-placeholder';
 import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ulid } from 'ulid';
 import { repo } from '../app';
 import { idFromHref, objectHref } from '../core/links';
@@ -198,9 +198,7 @@ export function Editor({ obj }: Props) {
       {toast && (
         <div className="toast">
           {getType(toast.type).icon} Created {getType(toast.type).label.toLowerCase()} “{toast.title}” —{' '}
-          <a href={`/o/${toast.id}`} onClick={(e) => { e.preventDefault(); navigate(`/o/${toast.id}`); }}>
-            open
-          </a>
+          <Link to={`/o/${toast.id}`}>open</Link>
         </div>
       )}
     </div>

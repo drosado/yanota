@@ -153,6 +153,11 @@ wins and the remote version is kept as a "(conflicted copy …)" object; nothing
   body is stored as Markdown with trailing whitespace trimmed. A click on a `yanota:` link
   navigates only if the pointer moved ≤ 4 px since mouse-down, so drag-selecting link text does not
   follow it.
+- The app is served under a base path: `/` locally, `/yanota/` on GitHub Pages
+  (`BASE_PATH` at build time). Navigate with the router (`<Link>`, `navigate`), which applies the
+  base; never write root-relative URLs by hand (`href="/o/…"`). For browser paths and absolute
+  URLs use `routeOf` and `appUrl` in [src/app.ts](src/app.ts) (the Dropbox redirect URI uses
+  `appUrl`). The `pages` Playwright project tests a production build under `/yanota/`.
 - Logic worth unit-testing is kept out of components as plain functions (e.g. `buildGraph` in
   [src/ui/graphData.ts](src/ui/graphData.ts), `syncLabel` in
   [src/ui/Sidebar.tsx](src/ui/Sidebar.tsx)). Routes are declared in
@@ -198,9 +203,14 @@ picks those libraries up automatically.
 
 ## Build & CI
 
-`npm run build` type-checks and writes a static single-page app to `dist/`. Whatever serves it
-must fall back to `index.html` for client-side routes such as `/o/<id>` and `/auth/dropbox`
-(`vite preview` and the dev server do).
+`npm run build` type-checks and writes a static single-page app to `dist/`, including a
+`404.html` copy of `index.html`: GitHub Pages serves it for unknown paths, so deep links such as
+`/yanota/o/<id>` and the Dropbox redirect `/yanota/auth/dropbox` load the app.
+
+The app is published at **https://drosado.github.io/yanota/** by the CI workflow's `deploy`
+job: on pushes to `master` only, after both checks pass, built with `BASE_PATH=/yanota/`. Only
+that job has `pages: write`, and the `github-pages` environment accepts deployments from
+`master` only.
 
 CI is GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)), on every pull request
 and push to `master`, with two jobs: **Typecheck, unit tests, build** and **End-to-end tests**

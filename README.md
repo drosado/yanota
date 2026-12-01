@@ -4,6 +4,9 @@ Yet another note-taking app: an object-based notes app in the spirit of Capaciti
 Notes, people, tasks, meetings, projects, notebooks and daily notes are all **objects**
 that link to each other. Everything is stored as Markdown files in your Dropbox.
 
+**Use it:** https://drosado.github.io/yanota/ (deployed from `master`; data stays in your browser
+until you connect Dropbox).
+
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and roadmap.
 
 ## Run

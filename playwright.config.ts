@@ -23,10 +23,31 @@ export default defineConfig({
     trace: 'retain-on-failure',
     launchOptions: env ? { env } : {},
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 860 } } }],
-  webServer: {
-    command: 'npm run dev -- --host localhost',
-    url: 'http://localhost:5173',
-    reuseExistingServer: !ci,
-  },
+  projects: [
+    {
+      name: 'chromium',
+      testIgnore: 'pages.spec.ts',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 860 } },
+    },
+    {
+      // The production build under the GitHub Pages base path.
+      name: 'pages',
+      testMatch: 'pages.spec.ts',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 860 }, baseURL: 'http://localhost:4173/yanota/' },
+    },
+  ],
+  webServer: [
+    {
+      command: 'npm run dev -- --host localhost',
+      url: 'http://localhost:5173',
+      reuseExistingServer: !ci,
+    },
+    {
+      command: 'vite build --outDir dist-pages --emptyOutDir && vite preview --outDir dist-pages --host localhost --port 4173 --strictPort',
+      url: 'http://localhost:4173/yanota/',
+      env: { BASE_PATH: '/yanota/' },
+      reuseExistingServer: !ci,
+      timeout: 120_000,
+    },
+  ],
 });
