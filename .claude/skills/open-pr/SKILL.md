@@ -69,18 +69,30 @@ The repository is public (`drosado/yanota`), and there is no CI or pre-commit ho
    ready for review instead. Apply the chosen labels
    (`gh pr edit <number> --add-label "<a>,<b>"`). Note the PR number from the result.
 
-6. **Request the Copilot review, then wait for it.** A draft PR does **not** get an automatic
-   Copilot review, so the review must be requested explicitly. There is no MCP tool for this, and
-   the REST `requested_reviewers` endpoint does **not** work for Copilot (it returns 200 while
-   silently ignoring the bot). Use `gh` (2.106 supports `@copilot` here; 2.45 did not):
+6. **Request the Copilot review, then wait for it.** As of 2026-12-01 the `drosado` account has
+   **no Copilot code review**: when the check below shows no request, say so and skip to step 11
+   rather than polling. A draft PR does **not** get an automatic Copilot review, so the review
+   must be requested explicitly. There is no MCP tool for this, and the REST
+   `requested_reviewers` endpoint does **not** work for Copilot (it returns 200 while silently
+   ignoring the bot). Use `gh` (2.106 supports `@copilot` here; 2.45 did not):
    ```bash
    gh pr edit <number> --add-reviewer @copilot
-   gh pr view <number> --json reviewRequests --jq '.reviewRequests[].login'
    ```
-   Confirm Copilot is listed among the requested reviewers. `gh pr create --reviewer` does not
-   accept `@copilot`, which is why the request is a separate call after the PR exists.
+   This exits successfully even when GitHub drops the request (seen on PR #1, where the account
+   has no Copilot code review), so check that the request exists. `gh pr view --json
+   reviewRequests` is not enough: it returned `[]` there and cannot tell a dropped request from a
+   bot it does not list. Ask GraphQL, which names bot reviewers:
+   ```bash
+   gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){ repository(owner:$o,name:$r){
+     pullRequest(number:$n){ reviewRequests(first:10){ nodes { requestedReviewer {
+     __typename ... on Bot { login } ... on User { login } } } } } } }' \
+     -f o=drosado -f r=yanota -F n=<number>
+   ```
+   Copilot was requested only if a `Bot` with login `copilot-pull-request-reviewer` is listed.
+   `gh pr create --reviewer` does not accept `@copilot`, which is why the request is a separate
+   call after the PR exists.
 
-   If that command fails (older `gh`), fall back to the GraphQL `requestReviews` mutation with the
+   If that command fails or the request is missing, fall back to the GraphQL `requestReviews` mutation with the
    bot's node id, which you can read from any earlier PR the bot has reviewed (it is stable per
    repo):
    ```bash
