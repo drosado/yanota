@@ -86,3 +86,20 @@ test('the build ships licenses.txt with every bundled package\'s licence, linked
   expect(text).toContain('Copyright (c) 2014-2017 David Fahlander'); // dexie's Apache-2.0 NOTICE
   expect(text).not.toContain('no licence file');
 });
+
+test('a bundled font loads in the production build, under the Content-Security-Policy', async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { cspViolations: string[] }).cspViolations = [];
+    document.addEventListener('securitypolicyviolation', (e) => (window as unknown as { cspViolations: string[] }).cspViolations.push(`${e.violatedDirective} ${e.blockedURI}`));
+  });
+  const fontRequests: string[] = [];
+  page.on('response', (r) => /atkinson-hyperlegible-latin-400-normal.*\.woff2$/.test(r.url()) && fontRequests.push(`${r.status()}`));
+  await page.goto('./settings');
+  await page.getByRole('combobox', { name: 'Editor font' }).selectOption('Atkinson Hyperlegible');
+  await page.getByRole('navigation').getByRole('link', { name: /Today/ }).click();
+  await page.locator('.tiptap').click();
+  await page.keyboard.type('Legible text');
+  await expect.poll(() => page.evaluate(() => document.fonts.check('16px "Atkinson Hyperlegible"'))).toBe(true);
+  expect(fontRequests).toEqual(['200']);
+  expect(await page.evaluate(() => (window as unknown as { cspViolations: string[] }).cspViolations)).toEqual([]);
+});

@@ -14,6 +14,7 @@ import {
 import { SOURCE_URL, sourceUrl } from '../config';
 import { exportFileName, exportFiles, exportZip } from '../core/export';
 import { startDropboxAuth } from '../core/storage/dropbox';
+import { Appearance } from './Appearance';
 import { downloadFile } from './download';
 
 export function Settings() {
@@ -53,6 +54,8 @@ export function Settings() {
   return (
     <div className="page">
       <h1>⚙️ Settings</h1>
+
+      <Appearance />
 
       <Backup />
 
