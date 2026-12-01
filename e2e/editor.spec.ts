@@ -134,3 +134,18 @@ test('dragging selected link text does not follow the link (regression)', async 
   await editor(page).locator('a').click();
   await expect(page.locator('.type-badge')).toHaveText(/Person/);
 });
+
+test('formatting from the bubble never takes the focus away from the editor', async ({ page }) => {
+  await editor(page).click();
+  await page.keyboard.type('keep focus here');
+  await selectText(page, 'focus');
+  // The click handlers give the focus back right away, so count losses instead of checking the end state.
+  await editor(page).evaluate((el) => {
+    (window as unknown as { blurs: number }).blurs = 0;
+    el.addEventListener('focusout', () => (window as unknown as { blurs: number }).blurs++);
+  });
+  await page.locator('.bubble').getByRole('button', { name: 'B' }).click();
+  await page.locator('.bubble').getByRole('button', { name: 'I', exact: true }).click();
+  expect(await page.evaluate(() => (window as unknown as { blurs: number }).blurs)).toBe(0);
+  await expect(editor(page).locator('strong em, em strong')).toHaveText('focus');
+});

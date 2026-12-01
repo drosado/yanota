@@ -2,16 +2,30 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 export const editor = (page: Page) => page.locator('.tiptap');
 
+/** Collapse the selection in the editor's own state and in the page, until both stay collapsed. */
+export async function collapseSelection(page: Page, within: Locator = editor(page)) {
+  // ProseMirror writes its state selection back into the page when it re-renders or regains focus,
+  // so collapsing only the page's selection can be undone; collapse both, and repeat until stable.
+  await expect
+    .poll(() =>
+      within.evaluate((root) => {
+        type Ed = { state: { selection: { empty: boolean; to: number } }; commands: { setTextSelection: (pos: number) => boolean } };
+        const ed = (root.closest('.tiptap') as (Element & { editor?: Ed }) | null)?.editor;
+        if (ed && !ed.state.selection.empty) ed.commands.setTextSelection(ed.state.selection.to);
+        const sel = getSelection();
+        if (sel && !sel.isCollapsed) sel.collapseToEnd();
+        return (sel?.isCollapsed ?? true) && (!ed || ed.state.selection.empty);
+      }),
+    )
+    .toBe(true);
+}
+
 /**
  * Select `text` inside the editor with a real mouse drag (like a user would). Any existing
  * selection is collapsed first: a drag that starts inside a selection moves that text instead.
  */
 export async function selectText(page: Page, text: string, within: Locator = editor(page)) {
-  await page.evaluate(() => {
-    const sel = getSelection();
-    if (sel && !sel.isCollapsed) sel.collapseToEnd();
-  });
-  await expect.poll(() => page.evaluate(() => getSelection()?.isCollapsed ?? true)).toBe(true);
+  await collapseSelection(page, within);
   const box = await within.evaluate((root, needle) => {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
