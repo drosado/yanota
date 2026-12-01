@@ -54,8 +54,12 @@ export class MemoryStorage implements RemoteStorage {
     return { rev };
   }
 
-  async remove(path: string) {
-    if (this.files.delete(path)) this.record(path, true);
+  async remove(path: string, expectedRev?: string) {
+    const cur = this.files.get(path);
+    if (!cur) return;
+    if (expectedRev !== undefined && cur.rev !== expectedRev) throw new ConflictError(path);
+    this.files.delete(path);
+    this.record(path, true);
   }
 
   /** Simulate an edit made on another device. */

@@ -207,11 +207,17 @@ export class DropboxStorage implements RemoteStorage {
     return { rev: j.rev };
   }
 
-  async remove(path: string) {
+  async remove(path: string, expectedRev?: string) {
     try {
-      await this.rpc('files/delete_v2', { path: '/' + stripSlash(path) });
+      await this.rpc('files/delete_v2', { path: '/' + stripSlash(path), ...(expectedRev ? { parent_rev: expectedRev } : {}) });
     } catch (e) {
-      if (e instanceof DropboxApiError && e.status === 409 && e.body.includes('not_found')) return;
+      if (e instanceof DropboxApiError && e.status === 409) {
+        if (e.body.includes('not_found')) return;
+        // The API spec does not name the parent_rev mismatch error, so with a revision any other 409
+        // counts as a conflict: the caller pulls and the remote version wins, instead of the error
+        // stopping the rest of the push.
+        if (expectedRev || e.body.includes('conflict')) throw new ConflictError(path);
+      }
       throw e;
     }
   }

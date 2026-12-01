@@ -9,6 +9,7 @@
 import { ulid } from 'ulid';
 import { fromStored, getMeta, setMeta, toStored, type StoredObject, type YanotaDB } from './db';
 import { parseObject, serializeObject } from './markdown';
+import { isEmptyDaily } from './repo';
 import { AuthError, ConflictError, type RemoteStorage } from './storage/types';
 import type { YObject } from './types';
 
@@ -149,8 +150,8 @@ export class SyncEngine {
       await this.db.objects.update(local.id, { remoteRev: rev, dirty: 0 });
       return;
     }
-    if (local.type === 'daily' && local.body.trim() === '') {
-      // An empty daily note auto-created on this device: just adopt the remote one.
+    if (isEmptyDaily(local)) {
+      // An empty daily note on this device: just adopt the remote one.
       await this.db.objects.put(toStored(remoteObj, { remoteRev: rev, dirty: 0, path, version: local.version }));
       return;
     }
@@ -176,8 +177,16 @@ export class SyncEngine {
     for (const o of dirty) {
       try {
         if (o.deleted) {
-          if (o.remoteRev !== null) await this.remote.remove(o.path);
-          await this.db.objects.delete(o.id);
+          // Delete only the revision we last saw: an edit made elsewhere since then wins.
+          if (o.remoteRev !== null) await this.remote.remove(o.path, o.remoteRev);
+          await this.db.transaction('rw', this.db.objects, async () => {
+            const cur = await this.db.objects.get(o.id);
+            if (!cur) return;
+            // Recreated locally during the delete (e.g. a daily note edited again): keep it and
+            // upload it as a new file.
+            if (cur.version !== o.version) await this.db.objects.update(o.id, { remoteRev: null });
+            else await this.db.objects.delete(o.id);
+          });
           continue;
         }
         const { rev } = await this.remote.write(o.path, serializeObject(fromStored(o)), o.remoteRev);

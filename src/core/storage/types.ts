@@ -43,5 +43,9 @@ export interface RemoteStorage {
    * (create; fail if it already exists). Throws ConflictError on mismatch.
    */
   write(path: string, content: string, expectedRev: string | null): Promise<{ rev: string }>;
-  remove(path: string): Promise<void>;
+  /**
+   * Delete a file. With expectedRev, delete only if the file is still at that revision
+   * (throws ConflictError otherwise). A file that no longer exists is not an error.
+   */
+  remove(path: string, expectedRev?: string): Promise<void>;
 }

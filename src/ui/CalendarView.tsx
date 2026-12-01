@@ -13,7 +13,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { db } from '../app';
 import type { StoredObject } from '../core/db';
-import { todayISO } from '../core/repo';
+import { isEmptyDaily, todayISO } from '../core/repo';
 import { dailyId, getType } from '../core/types';
 
 export function CalendarView() {
@@ -60,7 +60,7 @@ export function CalendarView() {
         {days.map((d) => {
           const iso = todayISO(d);
           const list = (byDay.get(iso) ?? []).sort(order);
-          const hasDaily = list.some((o) => o.type === 'daily');
+          const hasDaily = list.some((o) => o.type === 'daily' && !isEmptyDaily(o));
           return (
             <div
               key={iso}

@@ -107,6 +107,9 @@ its folder; field editors in [src/ui/PropertiesPanel.tsx](src/ui/PropertiesPanel
   with the `yanota:` scheme, `[label](yanota:<id>)`. Ids must match `[A-Za-z0-9_-]+` or links to
   them cannot be parsed; `parseObject` derives such an id from the path for files written by other
   tools.
+- Daily notes are created by their first edit: a day's page shows `virtualDaily(date)` until
+  then, and `Repo.update` creates the note when a `daily-YYYY-MM-DD` id does not exist yet.
+  Empty daily notes (`isEmptyDaily`) are deleted when their page is left and at startup.
 - Tags are objects (`tags/<id>.md`, with a color). Every type except `tag` gets the `tags` field,
   appended by the loop at the end of `BUILTIN_TYPES`. Tag names are unique case-insensitively:
   create them through `Repo.ensureTag`, never `repo.create('tag', …)` from user input.
@@ -125,8 +128,9 @@ objects runs in one Dexie `rw` transaction so it happens completely or not at al
 
 ### Sync and storage adapters
 Every backend implements the small `RemoteStorage` interface in
-[src/core/storage/types.ts](src/core/storage/types.ts) — `list(cursor)`, `read`,
-`write(path, content, expectedRev)` throwing `ConflictError` on a rev mismatch, `remove`.
+[src/core/storage/types.ts](src/core/storage/types.ts) — `list(cursor)`, `read`, and
+`write(path, content, expectedRev)` and `remove(path, expectedRev)`, both throwing
+`ConflictError` when the file is no longer at the revision last seen.
 [src/core/sync.ts](src/core/sync.ts) does the rest: pull (incremental by cursor, full listing on
 reset), then push dirty rows with optimistic concurrency. When both sides changed, the local edit
 wins and the remote version is kept as a "(conflicted copy …)" object; nothing is dropped.

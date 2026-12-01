@@ -25,10 +25,13 @@ describe('object page', () => {
     expect(await screen.findByText(/doesn’t exist/)).toBeInTheDocument();
   });
 
-  it('creates a daily note when its day is opened', async () => {
+  it('opening a day shows its daily note without creating it', async () => {
     renderAt('/o/daily-2026-03-01');
     expect(await screen.findByDisplayValue('Sunday, 1 March 2026')).toBeInTheDocument();
-    expect(await repo.get('daily-2026-03-01')).toMatchObject({ type: 'daily', props: { date: '2026-03-01' } });
+    expect(screen.getByText(/Daily note/, { selector: '.type-badge' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull(); // nothing to delete yet
+    await new Promise((r) => setTimeout(r, 100));
+    expect(await db.objects.count()).toBe(0);
   });
 
   it('/ redirects to today’s daily note', async () => {
