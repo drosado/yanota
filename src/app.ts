@@ -13,7 +13,21 @@ export const repo = new Repo(db);
 const APP_KEY = 'yanota.dropbox.appKey';
 const TOKENS = 'yanota.dropbox.tokens';
 
-export const dropboxRedirectUri = () => `${window.location.origin}/auth/dropbox`;
+/**
+ * The in-app route of a browser path: the path without the site's base (`/yanota/o/x` → `/o/x`
+ * for base `/yanota/`). Paths outside the base are returned unchanged.
+ */
+export function routeOf(pathname: string, base: string = import.meta.env.BASE_URL): string {
+  const prefix = base.replace(/\/+$/, '');
+  return prefix && pathname.startsWith(prefix + '/') ? pathname.slice(prefix.length) : pathname;
+}
+
+/** Absolute URL of an in-app route (`/auth/dropbox`) under the site's base. */
+export function appUrl(route: string, origin: string = window.location.origin, base: string = import.meta.env.BASE_URL): string {
+  return origin + base.replace(/\/+$/, '') + route;
+}
+
+export const dropboxRedirectUri = () => appUrl('/auth/dropbox');
 
 export function getDropboxAppKey(): string {
   return localStorage.getItem(APP_KEY) || (import.meta.env.VITE_DROPBOX_APP_KEY as string | undefined) || '';

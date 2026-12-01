@@ -1,0 +1,44 @@
+/** The production build served under /yanota/, as on GitHub Pages. */
+import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { editor, selectText } from './helpers';
+
+test('the app works under the /yanota/ base path', async ({ page }) => {
+  const failed: string[] = [];
+  page.on('response', (r) => r.status() >= 400 && failed.push(`${r.status()} ${r.url()}`));
+
+  await page.goto('./');
+  await expect(page).toHaveURL(/\/yanota\/o\/daily-\d{4}-\d{2}-\d{2}$/);
+  await expect(editor(page)).toBeVisible();
+
+  // Sidebar links stay under the base.
+  await page.getByRole('navigation').getByRole('link', { name: /Calendar/ }).click();
+  await expect(page).toHaveURL(/\/yanota\/calendar$/);
+
+  // Selection → task, then the toast's link, stay under the base too.
+  await page.getByRole('navigation').getByRole('link', { name: /Today/ }).click();
+  await editor(page).click();
+  await page.keyboard.type('Book the venue');
+  await selectText(page, 'Book the venue');
+  await page.locator('.bubble').getByRole('button', { name: /Task/ }).click();
+  await page.locator('.toast').getByRole('link', { name: 'open' }).click();
+  await expect(page).toHaveURL(/\/yanota\/o\/[0-9A-Z]{26}$/);
+  await expect(page.locator('.type-badge')).toHaveText(/Task/);
+
+  // A deep link loads directly (reload of an in-app URL).
+  await page.reload();
+  await expect(page.locator('.title-input')).toHaveValue('Book the venue');
+
+  // The Dropbox redirect URI shown in Settings includes the base.
+  await page.goto('./settings');
+  await page.getByText('How to get an app key').click();
+  await expect(page.getByText('http://localhost:4174/yanota/auth/dropbox')).toBeVisible();
+
+  expect(failed).toEqual([]);
+});
+
+test('the build has a 404.html identical to index.html (GitHub Pages fallback for deep links)', () => {
+  const index = readFileSync(new URL('../dist-pages/index.html', import.meta.url), 'utf8');
+  expect(readFileSync(new URL('../dist-pages/404.html', import.meta.url), 'utf8')).toBe(index);
+  expect(index).toContain('src="/yanota/assets/');
+});

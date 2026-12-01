@@ -27,7 +27,7 @@ npm test                                 # Vitest: core unit + UI component test
 npx vitest run src/core/__tests__/sync.test.ts
 npx vitest run -t "conflicted copy"      # by test name
 npm run test:coverage                    # Vitest with v8 coverage
-npm run test:e2e                         # Playwright, headless Chromium; starts the dev server itself
+npm run test:e2e                         # Playwright, headless Chromium; starts the dev server and a /yanota/ production preview itself
 npx playwright test -g "tags"            # e2e by test name
 npm run build                            # typecheck + production bundle in dist/
 ```
@@ -153,6 +153,11 @@ wins and the remote version is kept as a "(conflicted copy …)" object; nothing
   body is stored as Markdown with trailing whitespace trimmed. A click on a `yanota:` link
   navigates only if the pointer moved ≤ 4 px since mouse-down, so drag-selecting link text does not
   follow it.
+- The app is served under a base path: `/` locally, `/yanota/` on GitHub Pages
+  (`BASE_PATH` at build time). Navigate with the router (`<Link>`, `navigate`), which applies the
+  base; never write root-relative URLs by hand (`href="/o/…"`). For browser paths and absolute
+  URLs use `routeOf` and `appUrl` in [src/app.ts](src/app.ts) (the Dropbox redirect URI uses
+  `appUrl`). The `pages` Playwright project tests a production build under `/yanota/`.
 - Logic worth unit-testing is kept out of components as plain functions (e.g. `buildGraph` in
   [src/ui/graphData.ts](src/ui/graphData.ts), `syncLabel` in
   [src/ui/Sidebar.tsx](src/ui/Sidebar.tsx)). Routes are declared in
@@ -163,7 +168,7 @@ wins and the remote version is kept as a "(conflicted copy …)" object; nothing
 There is no backend and no secret: Dropbox uses OAuth 2 with PKCE and an *App folder* app, so the
 app key is public. The key comes from Settings (`localStorage`) or `VITE_DROPBOX_APP_KEY` in
 `.env.local` (git-ignored); tokens live in `localStorage`. The redirect URI is
-`<origin>/auth/dropbox` and must match the Dropbox app's settings exactly, so open the dev server
+`<origin><base>auth/dropbox` (`https://drosado.github.io/yanota/auth/dropbox` when hosted) and must match the Dropbox app's settings exactly, so open the dev server
 as `localhost:5173`, not `127.0.0.1`. Tests never reach Dropbox: unit tests mock `fetch`, and e2e
 tests intercept the Dropbox endpoints with `FakeDropbox`.
 
@@ -183,7 +188,8 @@ test with every bug fix.
   [src/test-setup.ts](src/test-setup.ts) stubs the APIs ProseMirror and floating-ui call; drive
   the editor through its commands (`document.querySelector('.tiptap').editor`). Fake timers also
   stall fake-indexeddb: spy on the function instead of advancing time through a database write.
-- **End-to-end** — [e2e/](e2e/), Playwright against the dev server. Real mouse selection, the
+- **End-to-end** — [e2e/](e2e/), Playwright against the dev server (the `pages` project: a
+  production preview under `/yanota/`). Real mouse selection, the
   graph canvas and multi-device sync belong here. Navigate in-app (click links) after an edit:
   `page.goto` right after typing can unload the page before IndexedDB writes commit.
 
@@ -198,16 +204,24 @@ picks those libraries up automatically.
 
 ## Build & CI
 
-`npm run build` type-checks and writes a static single-page app to `dist/`. Whatever serves it
-must fall back to `index.html` for client-side routes such as `/o/<id>` and `/auth/dropbox`
-(`vite preview` and the dev server do).
+`npm run build` type-checks and writes a static single-page app to `dist/`, including a
+`404.html` copy of `index.html`: GitHub Pages serves it for unknown paths, so deep links such as
+`/yanota/o/<id>` and the Dropbox redirect `/yanota/auth/dropbox` load the app.
+
+The app is published at **https://drosado.github.io/yanota/** by the CI workflow's `deploy`
+job: on pushes to `master` only, after both checks pass, built with `BASE_PATH=/yanota/`. Only
+that job has `pages: write`, and the `github-pages` environment accepts deployments from
+`master` only. Known risk, accepted for now: browser storage is per origin, so any other site
+published under `drosado.github.io` could read yanota's `localStorage` (the Dropbox refresh token)
+and IndexedDB (the notes). yanota is the only Pages site on the account; before publishing
+another one, move yanota to its own domain or subdomain.
 
 CI is GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)), on every pull request
-and push to `master`, with two jobs: **Typecheck, unit tests, build** and **End-to-end tests**
+and push to `master`, with two check jobs: **Typecheck, unit tests, build** and **End-to-end tests**
 (uploads Playwright traces when it fails; retries a failed e2e test once, and a test that then
 passes is listed as flaky in the job log — fix it in a follow-up PR rather than ignoring it). Both are required checks in the `master` ruleset, so
 a pull request cannot merge while either fails. Actions are pinned to commit SHAs with the
-version in a comment; update both together. The workflow token is read-only. There is no release
+version in a comment; update both together. The workflow token is read-only except in the `deploy` job. There is no release
 process yet. The repository is `drosado/yanota` on GitHub (public), default branch `master`.
 
 Never commit or push directly to `master`: every change goes through a pull request from a

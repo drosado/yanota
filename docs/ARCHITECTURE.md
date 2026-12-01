@@ -137,16 +137,20 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
 **Next, in this order (agreed 2026-12-01)**
 1. ✅ CI: GitHub Actions running typecheck, unit/component and e2e tests on pull requests,
    required to pass before merging into `master`
-2. Hosting on GitHub Pages, then a Dropbox security review and one-click connect: a
+2. ✅ Hosting on GitHub Pages (https://drosado.github.io/yanota/, deployed by CI from `master`);
+   next, a Dropbox security review and one-click connect: a
    built-in yanota app key (a PKCE public client, so the key is not a secret) so users never
-   create a Dropbox app themselves, token revocation on disconnect, a Content-Security-Policy
+   create a Dropbox app themselves, token revocation on disconnect, a Content-Security-Policy;
+   decide on an own domain, since the Pages origin `drosado.github.io` is shared with any other
+   site published there
 3. Preferences: themes, colour palettes, fonts; per device, with optional sync
 4. Google sign-in, then a Google Drive adapter (`drive.file` scope: only files yanota
    creates), then Google Calendar: import events as meeting objects (read-only access),
    attendees matched to people by email
-5. Desktop app release: Tauri wrapper with installers for Windows, macOS and Linux, built
+5. Add a logo to the application, visible on the browser, github, desktop, mobile deployment.
+6. Desktop app release: Tauri wrapper with installers for Windows, macOS and Linux, built
    and published by a CI release workflow (code signing, auto-update)
-6. Mobile app release: Tauri mobile builds for Android and iOS, distributed through the app
+7. Mobile app release: Tauri mobile builds for Android and iOS, distributed through the app
    stores
 
 **Phase 2**
@@ -160,3 +164,4 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
 - User-defined object types (schemas stored as data, schema editor UI)
 - Additional storage adapters: S3, local folder (Tauri); export
 - Attachments / images (stored next to objects in the remote)
+- Import from Joplin (markdown format)
