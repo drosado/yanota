@@ -1,0 +1,100 @@
+/** App singletons: local database, repository and the sync manager (Dropbox for now). */
+import { useSyncExternalStore } from 'react';
+import { createDb } from './core/db';
+import { Repo } from './core/repo';
+import { DropboxStorage, type DropboxTokens, type TokenStore } from './core/storage/dropbox';
+import { SyncEngine, type SyncStatus } from './core/sync';
+
+export const db = createDb('yanota');
+export const repo = new Repo(db);
+
+// ---------------------------------------------------------------- Dropbox config
+
+const APP_KEY = 'yanota.dropbox.appKey';
+const TOKENS = 'yanota.dropbox.tokens';
+
+export const dropboxRedirectUri = () => `${window.location.origin}/auth/dropbox`;
+
+export function getDropboxAppKey(): string {
+  return localStorage.getItem(APP_KEY) || (import.meta.env.VITE_DROPBOX_APP_KEY as string | undefined) || '';
+}
+
+export function setDropboxAppKey(key: string) {
+  if (key) localStorage.setItem(APP_KEY, key.trim());
+  else localStorage.removeItem(APP_KEY);
+}
+
+export const tokenStore: TokenStore = {
+  load: () => JSON.parse(localStorage.getItem(TOKENS) ?? 'null') as DropboxTokens | null,
+  save: (t) => (t ? localStorage.setItem(TOKENS, JSON.stringify(t)) : localStorage.removeItem(TOKENS)),
+};
+
+// ---------------------------------------------------------------- sync manager
+
+export interface AppSyncStatus extends SyncStatus {
+  connected: boolean;
+}
+
+const LOCAL_ONLY: AppSyncStatus = { state: 'idle', lastSync: null, error: null, pending: 0, connected: false };
+
+class SyncManager {
+  private engine: SyncEngine | null = null;
+  private unsub: (() => void) | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private listeners = new Set<() => void>();
+  status: AppSyncStatus = LOCAL_ONLY;
+
+  private emit(s: AppSyncStatus) {
+    this.status = s;
+    for (const fn of this.listeners) fn();
+  }
+
+  subscribe = (fn: () => void) => {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  };
+
+  /** (Re)build the engine from the current config. */
+  connect() {
+    this.unsub?.();
+    this.engine = null;
+    const key = getDropboxAppKey();
+    if (!key || !tokenStore.load()) {
+      this.emit(LOCAL_ONLY);
+      return;
+    }
+    this.engine = new SyncEngine(db, new DropboxStorage(key, tokenStore));
+    this.unsub = this.engine.subscribe((s) => this.emit({ ...s, connected: true }));
+    this.syncNow();
+  }
+
+  disconnect() {
+    tokenStore.save(null);
+    this.connect();
+  }
+
+  syncNow() {
+    if (!this.engine || !navigator.onLine) return;
+    this.engine.sync().catch((e) => console.warn('[yanota] sync failed', e));
+  }
+
+  /** Debounced sync after local edits. */
+  schedule(delay = 2000) {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.syncNow(), delay);
+  }
+
+  init() {
+    this.connect();
+    repo.onChange(() => this.schedule());
+    setInterval(() => this.syncNow(), 30_000);
+    window.addEventListener('focus', () => this.syncNow());
+    window.addEventListener('online', () => this.syncNow());
+  }
+}
+
+export const syncManager = new SyncManager();
+
+export function useSyncStatus(): AppSyncStatus {
+  return useSyncExternalStore(syncManager.subscribe, () => syncManager.status);
+}

@@ -1,0 +1,143 @@
+# yanota — architecture & roadmap
+
+yanota ("yet another note taking app") is an object-based notes app in the spirit of
+Capacities: everything is an **object** (note, person, task, meeting, project, notebook,
+daily note), and objects link to each other.
+
+## Guiding decisions
+
+| Decision | Choice | Why |
+|---|---|---|
+| Platform | Browser web app first, Tauri wrapper later | Fastest to build; the core is platform-free TypeScript so Tauri (desktop + mobile) is a thin shell later. |
+| Source of truth | One Markdown file per object, YAML front matter for fields | Human-readable, editable outside yanota, diff-friendly, Obsidian-friendly. No database file ever lives in cloud storage (they corrupt under multi-device sync). |
+| Remote storage | Dropbox via its HTTP API (OAuth PKCE, app-folder access) | No Dropbox client needed; same code path as future S3 / Google Drive adapters. |
+| Local working copy | IndexedDB (Dexie) | Offline editing, instant UI, queryable index (backlinks, calendar, graph). Rebuildable from the remote files at any time. |
+| Editor | TipTap 3 (ProseMirror) block editor, stored as Markdown | Rich editing + selection → object, while files stay plain Markdown. |
+| Links in content | Standard Markdown links with a custom scheme: `[Anna](yanota:01JD…)` | Valid Markdown everywhere; parsed as an ordinary link mark by the editor. |
+
+## Layers
+
+```
+ ┌───────────────────────────── UI (React) ─────────────────────────────┐
+ │ Sidebar · Object page (fields + editor + backlinks) · Lists ·         │
+ │ Calendar · Graph · Quick switcher (Ctrl+K) · Settings                 │
+ └───────────────▲──────────────────────────────────────────────────────┘
+                 │ useLiveQuery (reactive reads) / repo.* (writes)
+ ┌───────────────┴───────────── core/ (no React) ───────────────────────┐
+ │ types.ts      object model + type schemas (fields per type)          │
+ │ markdown.ts   object ⇄ "front matter + body" file                     │
+ │ links.ts      outgoing-link extraction (ref fields + yanota: links)  │
+ │ db.ts         Dexie: objects (indexed by type, links, dates), meta   │
+ │ repo.ts       create/update/delete objects, daily notes, marks dirty │
+ │ sync.ts       SyncEngine: pull (cursor) → merge → push (rev-checked) │
+ │ storage/      RemoteStorage interface                                │
+ │   dropbox.ts    Dropbox HTTP API adapter + OAuth PKCE                │
+ │   memory.ts     in-memory adapter (tests, offline dev)               │
+ │   (later) s3.ts, gdrive.ts, local-fs.ts (Tauri)                      │
+ └──────────────────────────────────────────────────────────────────────┘
+```
+
+## Object model
+
+Every object has `id`, `type`, `title`, `created`, `updated`, typed `props`, and a Markdown
+`body`. Types are described by **schemas** (`core/types.ts`): a list of fields, each with a
+kind (`text`, `date`, `datetime`, `select`, `ref`, `refs`, `tags`, `email`, `url`). Built-in
+types today; user-defined types later just mean storing schemas as data (e.g.
+`_types/<name>.yaml` in the remote) instead of code.
+
+| Type | Fields |
+|---|---|
+| note | notebook (ref → notebook) |
+| notebook | description |
+| daily | date (one per day; id `daily-YYYY-MM-DD`) |
+| task | status, priority, due, project (ref), assignee (ref → person) |
+| meeting | start, end, location, attendees (refs → person), project (ref), gcalEventId |
+| project | status, start, due |
+| person | email, phone, organization, role |
+| tag | color, description |
+
+Every type except `tag` also has a **tags** field: ids of tag objects. Tags are objects
+(`tags/<id>.md`) so renaming one updates it everywhere, each tag has a page listing what
+carries it, and tags appear in backlinks and the graph. Tag names are unique
+case-insensitively (`Repo.ensureTag`); deleting a tag removes it from all objects.
+Known limitation: the same new tag created on two devices while offline becomes two tags
+(a future merge action can fold them together).
+
+### Remote file layout (Dropbox: `/Apps/yanota/`)
+
+```
+notes/01JD8X….md        people/01JD8Y….md      tasks/…      meetings/…
+projects/…              notebooks/…            daily/2026-11-27.md
+```
+
+The object id lives in the front matter; the path is derived from type + id, so renaming
+a title never moves a file.
+
+```markdown
+---
+id: 01JD8XQ3V8T2K9M4N6P0R5S7W1
+type: task
+title: Send budget draft to Anna
+created: 2026-11-27T18:02:11.000Z
+updated: 2026-11-27T18:05:40.000Z
+status: todo
+due: 2026-12-01
+assignee: 01JD8Y2B4C6D8E0F2G4H6J8K0M
+---
+Context from [Weekly sync](yanota:01JD8Z…).
+```
+
+## Links & graph
+
+`links.ts` derives each object's outgoing links from (a) `ref`/`refs` fields and (b)
+`yanota:` links in the body. They are stored on the object as a multi-entry index, so
+backlinks are a single indexed query and the graph is built straight from the index.
+
+## Sync (core/sync.ts)
+
+`RemoteStorage` is deliberately small so every backend can implement it:
+
+```ts
+list(cursor?) → { changed: {path, rev}[], deleted: path[], cursor, reset }
+read(path)    → { content, rev }
+write(path, content, expectedRev | null) → { rev }   // throws ConflictError on rev mismatch
+remove(path, expectedRev?)
+```
+
+Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
+
+1. **Pull**: incremental changes since the stored cursor (Dropbox `list_folder/continue`;
+   S3 would diff a listing by ETag). Clean local copy → overwrite. Dirty local copy →
+   **conflict**: the local edit stays, the remote version is kept as a
+   "(conflicted copy)" object so nothing is lost.
+2. **Push**: every dirty object is written with `expectedRev = remoteRev` (optimistic
+   concurrency). A rev mismatch triggers a pull and retry on the next cycle.
+3. Triggers: on edits (debounced), every 30 s, on window focus, and manually.
+
+## Roadmap
+
+**Phase 1 — MVP (this skeleton)**
+- [x] Object model, built-in types, Markdown + YAML serialization
+- [x] IndexedDB working copy, offline-first
+- [x] Dropbox adapter (OAuth PKCE) + sync engine with conflict copies
+- [x] Notebooks, notes, daily notes (today / any calendar day)
+- [x] Block editor; select text → create task / person / meeting / project / note, replacing the selection with a link
+- [x] Link to an existing object from a selection; quick switcher (Ctrl+K)
+- [x] Typed fields panel per object; backlinks
+- [x] Graph view (global + focused neighbourhood)
+- [x] Calendar month view (daily notes, meetings, task deadlines)
+- [x] Tags on every object (tags are objects with a color; tag page; inline create)
+
+**Phase 2**
+- Google Calendar sync for meetings (OAuth, `events.list` with `syncToken`, two-way for
+  events created in yanota, `gcalEventId` on meetings)
+- Full-text search (MiniSearch over the local index)
+- `[[` / `@` inline mention autocomplete in the editor
+- Task views (by status / due / project), embedded object queries in pages
+- Filter lists by tag; merge duplicate tags
+
+**Phase 3**
+- User-defined object types (schemas stored as data, schema editor UI)
+- Additional storage adapters: S3, Google Drive, local folder (Tauri)
+- Tauri desktop + mobile wrapper
+- Attachments / images (stored next to objects in the remote)

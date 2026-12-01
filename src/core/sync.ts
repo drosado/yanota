@@ -1,0 +1,197 @@
+/**
+ * SyncEngine: reconciles the local IndexedDB working copy with a RemoteStorage.
+ *
+ *   pull: fetch remote changes since the last cursor; clean local copies are replaced,
+ *         dirty ones are kept and the remote version is saved as a "conflicted copy".
+ *   push: upload dirty objects with optimistic concurrency (expected rev); a rev
+ *         mismatch triggers another pull + push.
+ */
+import { ulid } from 'ulid';
+import { fromStored, getMeta, setMeta, toStored, type StoredObject, type YanotaDB } from './db';
+import { parseObject, serializeObject } from './markdown';
+import { AuthError, ConflictError, type RemoteStorage } from './storage/types';
+import type { YObject } from './types';
+
+export type SyncState = 'idle' | 'syncing' | 'error' | 'unauthorized';
+
+export interface SyncStatus {
+  state: SyncState;
+  lastSync: string | null;
+  error: string | null;
+  pending: number;
+}
+
+const CURSOR_KEY = (kind: string) => `sync.cursor.${kind}`;
+
+export class SyncEngine {
+  private running: Promise<void> | null = null;
+  private again = false;
+  private listeners = new Set<(s: SyncStatus) => void>();
+  status: SyncStatus = { state: 'idle', lastSync: null, error: null, pending: 0 };
+
+  constructor(
+    private db: YanotaDB,
+    private remote: RemoteStorage,
+    private now: () => Date = () => new Date(),
+  ) {}
+
+  subscribe(fn: (s: SyncStatus) => void): () => void {
+    this.listeners.add(fn);
+    fn(this.status);
+    return () => this.listeners.delete(fn);
+  }
+
+  private setStatus(patch: Partial<SyncStatus>) {
+    this.status = { ...this.status, ...patch };
+    for (const fn of this.listeners) fn(this.status);
+  }
+
+  /** Run a full sync. Concurrent calls coalesce into (at most) one follow-up run. */
+  sync(): Promise<void> {
+    if (this.running) {
+      this.again = true;
+      return this.running;
+    }
+    this.running = (async () => {
+      try {
+        do {
+          this.again = false;
+          await this.runOnce();
+        } while (this.again);
+      } finally {
+        this.running = null;
+      }
+    })();
+    return this.running;
+  }
+
+  private async runOnce() {
+    this.setStatus({ state: 'syncing', error: null });
+    try {
+      await this.pull();
+      const conflicted = await this.push();
+      if (conflicted) {
+        await this.pull();
+        await this.push();
+      }
+      this.setStatus({
+        state: 'idle',
+        lastSync: this.now().toISOString(),
+        pending: await this.db.objects.where('dirty').equals(1).count(),
+      });
+    } catch (e) {
+      const unauthorized = e instanceof AuthError;
+      this.setStatus({ state: unauthorized ? 'unauthorized' : 'error', error: e instanceof Error ? e.message : String(e) });
+      throw e;
+    }
+  }
+
+  async pull(): Promise<void> {
+    const key = CURSOR_KEY(this.remote.kind);
+    const cursor = await getMeta<string>(this.db, key);
+    const cs = await this.remote.list(cursor || undefined);
+
+    if (cs.reset) {
+      // Full listing: clean local objects whose file no longer exists were deleted remotely.
+      const present = new Set(cs.changed.map((e) => e.path.toLowerCase()));
+      const gone = await this.db.objects
+        .filter((o) => o.remoteRev !== null && !o.dirty && !present.has(o.pathKey))
+        .primaryKeys();
+      await this.db.objects.bulkDelete(gone);
+    }
+
+    for (const entry of cs.changed) {
+      const pathKey = entry.path.toLowerCase();
+      const known = await this.db.objects.where('pathKey').equals(pathKey).first();
+      if (known && known.remoteRev === entry.rev) continue;
+      const { content, rev } = await this.remote.read(entry.path);
+      const remoteObj = parseObject(content, entry.path);
+      // Re-read the local copy inside the transaction: it may have been edited while we
+      // were downloading, and the merge decision must see that edit.
+      await this.db.transaction('rw', this.db.objects, async () => {
+        const local = await this.db.objects.where('pathKey').equals(pathKey).first();
+        await this.applyRemote(local, remoteObj, entry.path, rev, content);
+      });
+    }
+
+    for (const path of cs.deleted) {
+      const local = await this.db.objects.where('pathKey').equals(path.toLowerCase()).first();
+      if (!local) continue;
+      if (local.dirty && !local.deleted) {
+        // Edited here, deleted there: keep the edit, it will be re-created remotely.
+        await this.db.objects.update(local.id, { remoteRev: null });
+      } else {
+        await this.db.objects.delete(local.id);
+      }
+    }
+
+    await setMeta(this.db, key, cs.cursor);
+  }
+
+  private async applyRemote(local: StoredObject | undefined, remoteObj: YObject, path: string, rev: string, content: string) {
+    // Same id stored under another path (e.g. a file was moved remotely): use the local row.
+    local ??= await this.db.objects.get(remoteObj.id);
+
+    if (!local || !local.dirty) {
+      await this.db.objects.put(toStored(remoteObj, { remoteRev: rev, dirty: 0, path, version: local?.version ?? 0 }));
+      if (local && local.id !== remoteObj.id) await this.db.objects.delete(local.id);
+      return;
+    }
+
+    if (local.deleted) {
+      // Deleted here, edited there: the remote edit wins (don't lose data).
+      await this.db.objects.put(toStored(remoteObj, { remoteRev: rev, dirty: 0, path, version: local.version }));
+      return;
+    }
+
+    // Both sides changed.
+    if (serializeObject(fromStored(local)) === content) {
+      await this.db.objects.update(local.id, { remoteRev: rev, dirty: 0 });
+      return;
+    }
+    if (local.type === 'daily' && local.body.trim() === '') {
+      // An empty daily note auto-created on this device: just adopt the remote one.
+      await this.db.objects.put(toStored(remoteObj, { remoteRev: rev, dirty: 0, path, version: local.version }));
+      return;
+    }
+    // Keep the local edit (it will overwrite the remote on push) and preserve the remote
+    // version as a separate object so nothing is lost.
+    const stamp = this.now().toISOString().slice(0, 16).replace('T', ' ');
+    const copy: YObject = {
+      ...remoteObj,
+      id: ulid(),
+      // A second daily note for the same date would map to the same file: keep copies as notes.
+      type: remoteObj.type === 'daily' ? 'note' : remoteObj.type,
+      title: `${remoteObj.title} (conflicted copy ${stamp})`,
+      props: { ...remoteObj.props, conflictOf: local.id },
+    };
+    await this.db.objects.put(toStored(copy, { remoteRev: null, dirty: 1, version: 1 }));
+    await this.db.objects.update(local.id, { remoteRev: rev });
+  }
+
+  /** Upload local changes. Returns true if any write hit a remote conflict. */
+  async push(): Promise<boolean> {
+    let conflicted = false;
+    const dirty = await this.db.objects.where('dirty').equals(1).toArray();
+    for (const o of dirty) {
+      try {
+        if (o.deleted) {
+          if (o.remoteRev !== null) await this.remote.remove(o.path);
+          await this.db.objects.delete(o.id);
+          continue;
+        }
+        const { rev } = await this.remote.write(o.path, serializeObject(fromStored(o)), o.remoteRev);
+        await this.db.transaction('rw', this.db.objects, async () => {
+          const cur = await this.db.objects.get(o.id);
+          if (!cur) return;
+          // If it was edited during the upload, stay dirty (next push sends the newer version).
+          await this.db.objects.update(o.id, { remoteRev: rev, dirty: cur.version === o.version ? 0 : 1 });
+        });
+      } catch (e) {
+        if (e instanceof ConflictError) conflicted = true;
+        else throw e;
+      }
+    }
+    return conflicted;
+  }
+}

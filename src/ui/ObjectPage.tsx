@@ -1,0 +1,234 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { db, repo } from '../app';
+import type { StoredObject } from '../core/db';
+import { formatDailyTitle, todayISO } from '../core/repo';
+import { dailyId, getType, type YObject } from '../core/types';
+import { ObjectChip, TagPill } from './common';
+import { Editor } from './Editor';
+import { PropertiesPanel } from './PropertiesPanel';
+
+const DAILY_ID = /^daily-(\d{4}-\d{2}-\d{2})$/;
+
+export function ObjectPage() {
+  const { id = '' } = useParams();
+  const live = useLiveQuery(async () => ({ id, obj: await repo.get(id) }), [id]);
+  // Right after navigating, useLiveQuery still returns the previous object until the new
+  // query resolves: never show (or let the user edit) the old object under the new URL.
+  const res = live?.id === id ? live : undefined;
+
+  // Daily notes are created the first time you open their day.
+  const dailyDate = DAILY_ID.exec(id)?.[1];
+  useEffect(() => {
+    if (res && !res.obj && dailyDate) void repo.daily(dailyDate);
+  }, [res, dailyDate]);
+
+  if (!res) return null;
+  if (!res.obj) return dailyDate ? null : <div className="page empty-page">This object doesn’t exist (anymore).</div>;
+  return <ObjectView key={id} obj={res.obj} />;
+}
+
+function ObjectView({ obj }: { obj: YObject }) {
+  const t = getType(obj.type);
+  const navigate = useNavigate();
+
+  const remove = async () => {
+    const tagged = obj.type === 'tag' ? (await repo.taggedWith(obj.id)).length : 0;
+    const extra = tagged ? ` It will be removed from ${tagged} object${tagged === 1 ? '' : 's'}.` : '';
+    if (!confirm(`Delete ${t.label.toLowerCase()} “${obj.title}”?${extra}`)) return;
+    await repo.remove(obj.id);
+    navigate(-1);
+  };
+
+  return (
+    <div className="page" style={{ '--type-color': t.color } as React.CSSProperties}>
+      <div className="page-head">
+        <Link to={`/type/${t.name}`} className="type-badge">
+          {t.icon} {t.label}
+        </Link>
+        {obj.type === 'daily' && typeof obj.props.date === 'string' && <DailyNav date={obj.props.date} />}
+        <span className="spacer" />
+        <Link className="link-btn" to={`/graph?focus=${obj.id}`}>
+          🕸️ Graph
+        </Link>
+        <button className="link-btn danger" onClick={remove}>
+          Delete
+        </button>
+      </div>
+      <TitleInput obj={obj} />
+      <PropertiesPanel obj={obj} />
+      <Editor obj={obj} />
+      {obj.type === 'notebook' && <NotebookContents notebook={obj} />}
+      {obj.type === 'tag' && <TaggedObjects tag={obj} />}
+      <Backlinks id={obj.id} excludeTagged={obj.type === 'tag'} />
+    </div>
+  );
+}
+
+function TitleInput({ obj }: { obj: YObject }) {
+  const [v, setV] = useState(obj.title);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const pending = useRef<string | null>(null);
+  const editing = useRef(false);
+  useEffect(() => {
+    if (!editing.current) setV(obj.title);
+  }, [obj.title]);
+
+  // Save after a pause in typing, and immediately when leaving the field or the page
+  // (a pending debounce would otherwise be lost on reload/close).
+  const flush = () => {
+    clearTimeout(timer.current);
+    if (pending.current !== null) {
+      void repo.update(obj.id, { title: pending.current });
+      pending.current = null;
+    }
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => flush, []);
+
+  return (
+    <input
+      className="title-input"
+      value={v}
+      placeholder="Untitled"
+      autoFocus={!obj.title}
+      onFocus={() => (editing.current = true)}
+      onBlur={() => {
+        editing.current = false;
+        flush();
+      }}
+      onChange={(e) => {
+        setV(e.target.value);
+        pending.current = e.target.value;
+        clearTimeout(timer.current);
+        timer.current = setTimeout(flush, 400);
+      }}
+    />
+  );
+}
+
+function shiftDate(date: string, days: number): string {
+  const d = new Date(`${date}T12:00:00`);
+  d.setDate(d.getDate() + days);
+  return todayISO(d);
+}
+
+function DailyNav({ date }: { date: string }) {
+  return (
+    <span className="daily-nav">
+      <Link to={`/o/${dailyId(shiftDate(date, -1))}`} title={formatDailyTitle(shiftDate(date, -1))}>
+        ‹
+      </Link>
+      <Link to={`/o/${dailyId(todayISO())}`}>Today</Link>
+      <Link to={`/o/${dailyId(shiftDate(date, 1))}`} title={formatDailyTitle(shiftDate(date, 1))}>
+        ›
+      </Link>
+    </span>
+  );
+}
+
+function NotebookContents({ notebook }: { notebook: YObject }) {
+  const navigate = useNavigate();
+  const notes = useLiveQuery(
+    () => db.objects.where('links').equals(notebook.id).filter((o) => !o.deleted && o.props.notebook === notebook.id).toArray(),
+    [notebook.id],
+  );
+  return (
+    <section className="section">
+      <h3>
+        Notes in this notebook
+        <button
+          className="link-btn"
+          onClick={async () => navigate(`/o/${(await repo.create('note', '', { props: { notebook: notebook.id } })).id}`)}
+        >
+          ＋ New note
+        </button>
+      </h3>
+      <ul className="obj-list">
+        {notes
+          ?.sort((a, b) => b.updated.localeCompare(a.updated))
+          .map((n) => (
+            <li key={n.id}>
+              <ObjectChip obj={n} />
+              <span className="muted">{new Date(n.updated).toLocaleDateString()}</span>
+            </li>
+          ))}
+        {notes?.length === 0 && <li className="muted">No notes yet.</li>}
+      </ul>
+    </section>
+  );
+}
+
+/** The line of `body` that links to `id`, with Markdown links reduced to their text. */
+function context(body: string, id: string): string | null {
+  const line = body.split('\n').find((l) => l.includes(`yanota:${id}`));
+  if (!line) return null;
+  return line
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^[\s>*#-]+|\*\*|__/g, '')
+    .trim();
+}
+
+const hasTag = (o: StoredObject, tagId: string) => Array.isArray(o.props.tags) && o.props.tags.includes(tagId);
+
+function groupByType(rows: StoredObject[]): [string, StoredObject[]][] {
+  const byType = new Map<string, StoredObject[]>();
+  for (const r of [...rows].sort((a, b) => a.title.localeCompare(b.title))) byType.set(r.type, [...(byType.get(r.type) ?? []), r]);
+  return [...byType];
+}
+
+/** On a tag's page: everything that carries the tag, grouped by type. */
+function TaggedObjects({ tag }: { tag: YObject }) {
+  const rows = useLiveQuery(() => db.objects.where('links').equals(tag.id).filter((o) => !o.deleted && hasTag(o, tag.id)).toArray(), [tag.id]);
+  if (!rows) return null;
+  return (
+    <section className="section tagged">
+      <h3>
+        Tagged <TagPill tag={tag} /> <span className="muted">({rows.length})</span>
+      </h3>
+      {rows.length === 0 && <p className="muted">Nothing has this tag yet. Add it from the Tags field of any object.</p>}
+      {groupByType(rows).map(([type, objs]) => (
+        <div key={type} className="backlink-group">
+          <div className="muted small">{getType(type).plural}</div>
+          <ul className="obj-list">
+            {objs.map((o) => (
+              <li key={o.id}>
+                <ObjectChip obj={o} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function Backlinks({ id, excludeTagged = false }: { id: string; excludeTagged?: boolean }) {
+  const rows = useLiveQuery(
+    () => db.objects.where('links').equals(id).filter((o) => !o.deleted && !(excludeTagged && hasTag(o, id))).toArray(),
+    [id, excludeTagged],
+  );
+  if (!rows?.length) return null;
+  return (
+    <section className="section backlinks">
+      <h3>Linked from ({rows.length})</h3>
+      {groupByType(rows).map(([type, objs]) => (
+        <div key={type} className="backlink-group">
+          <div className="muted small">{getType(type).plural}</div>
+          <ul className="obj-list">
+            {objs.map((o) => {
+              const ctx = context(o.body, id);
+              return (
+                <li key={o.id}>
+                  <ObjectChip obj={o} />
+                  {ctx && <span className="muted ctx">{ctx}</span>}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}

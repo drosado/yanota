@@ -1,0 +1,47 @@
+/**
+ * Remote storage contract. Every backend (Dropbox, S3, Google Drive, local folder…)
+ * implements this small interface; the SyncEngine does the rest.
+ */
+
+export interface RemoteEntry {
+  /** Path relative to the storage root, e.g. "tasks/01J….md". No leading slash. */
+  path: string;
+  /** Opaque revision id (Dropbox rev, S3 ETag, Drive version…). */
+  rev: string;
+}
+
+export interface ChangeSet {
+  changed: RemoteEntry[];
+  deleted: string[];
+  /** Pass back into list() to get only later changes. */
+  cursor: string;
+  /** True when this is a full listing (first sync or cursor expired). */
+  reset: boolean;
+}
+
+export class ConflictError extends Error {
+  constructor(public path: string) {
+    super(`Remote file changed since last sync: ${path}`);
+    this.name = 'ConflictError';
+  }
+}
+
+export class AuthError extends Error {
+  constructor(message = 'Not authorized with remote storage') {
+    super(message);
+    this.name = 'AuthError';
+  }
+}
+
+export interface RemoteStorage {
+  readonly kind: string;
+  /** Full listing when cursor is undefined, else changes since cursor. Only *.md files. */
+  list(cursor?: string): Promise<ChangeSet>;
+  read(path: string): Promise<{ content: string; rev: string }>;
+  /**
+   * Write a file. expectedRev = rev we last saw (update only if unchanged), or null
+   * (create; fail if it already exists). Throws ConflictError on mismatch.
+   */
+  write(path: string, content: string, expectedRev: string | null): Promise<{ rev: string }>;
+  remove(path: string): Promise<void>;
+}
