@@ -9,10 +9,13 @@ const env = existsSync(extraLibs)
   ? { ...process.env, LD_LIBRARY_PATH: [extraLibs, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } as Record<string, string>
   : undefined;
 
+const ci = !!process.env.CI;
+
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
-  reporter: [['list']],
+  forbidOnly: ci,
+  reporter: ci ? [['list'], ['github']] : [['list']],
   use: {
     baseURL: 'http://localhost:5173',
     trace: 'retain-on-failure',
@@ -22,6 +25,6 @@ export default defineConfig({
   webServer: {
     command: 'npm run dev -- --host localhost',
     url: 'http://localhost:5173',
-    reuseExistingServer: true,
+    reuseExistingServer: !ci,
   },
 });

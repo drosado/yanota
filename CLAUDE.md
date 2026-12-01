@@ -16,7 +16,7 @@ the conventions and commands Claude needs most.
 
 ## Common commands
 
-npm on Node 26 LTS (the version it is developed and tested with). Install dependencies before
+npm on Node 26 LTS ([.nvmrc](.nvmrc); CI uses the same). Install dependencies before
 starting work:
 
 ```bash
@@ -32,8 +32,8 @@ npx playwright test -g "tags"            # e2e by test name
 npm run build                            # typecheck + production bundle in dist/
 ```
 
-There is no ESLint/Prettier and no pre-commit hook: `npm run typecheck` and the test suites are
-the gate, so run them yourself before committing. Match the existing style — 2-space indent,
+There is no ESLint/Prettier and no pre-commit hook: run `npm run typecheck` and the test suites
+yourself before committing; CI runs them again on the pull request. Match the existing style — 2-space indent,
 single quotes, semicolons, lines up to ~140 columns, `import type` for type-only imports, relative
 imports within `src/`.
 
@@ -202,8 +202,12 @@ picks those libraries up automatically.
 must fall back to `index.html` for client-side routes such as `/o/<id>` and `/auth/dropbox`
 (`vite preview` and the dev server do).
 
-There is no CI and no release process yet: the local checks above are the only gate. The
-repository is `drosado/yanota` on GitHub (public), default branch `master`.
+CI is GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)), on every pull request
+and push to `master`, with two jobs: **Typecheck, unit tests, build** and **End-to-end tests**
+(uploads Playwright traces when it fails). Both are required checks in the `master` ruleset, so
+a pull request cannot merge while either fails. Actions are pinned to commit SHAs with the
+version in a comment; update both together. The workflow token is read-only. There is no release
+process yet. The repository is `drosado/yanota` on GitHub (public), default branch `master`.
 
 Never commit or push directly to `master`: every change goes through a pull request from a
 feature branch (the `open-pr` skill in [.claude/skills/open-pr/](.claude/skills/open-pr/) runs that

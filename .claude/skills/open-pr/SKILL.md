@@ -7,7 +7,7 @@ description: Branch, commit pending changes, perform a local review, open a draf
 
 End-to-end workflow to get the current working changes onto a branch, through a local review, into a draft pull request, and through the Copilot review.
 
-The repository is public (`drosado/yanota`), and there is no CI or pre-commit hook: the checks in step 2 are the only gate before code is published.
+The repository is public (`drosado/yanota`). There is no pre-commit hook, so run the checks in step 2 before pushing; CI (GitHub Actions) runs them again on the pull request, and both CI jobs must pass before it can merge.
 
 ## Steps
 
@@ -149,7 +149,10 @@ The repository is public (`drosado/yanota`), and there is no CI or pre-commit ho
     ```
     Run it once per thread and confirm each returns `"isResolved": true`.
 
-11. **Ask whether to mark the PR ready for review.** With the review addressed, use
+11. **Check CI, then ask whether to mark the PR ready for review.** Wait for the CI run on the
+    latest push (`gh pr checks <number> --watch`, in the background or a Monitor loop); if a job
+    fails, read its log (`gh run view <run-id> --log-failed`), fix, and push before asking. Report
+    the CI result in the question. With the review addressed, use
     AskUserQuestion to ask the user whether to leave it as a draft or convert it to Ready for
     Review — it is their call, and often depends on verification this workflow can't do (behaviour
     against a real Dropbox account, other browsers, data written by older versions). If they say
