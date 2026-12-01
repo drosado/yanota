@@ -44,3 +44,17 @@ test('board: drag a card to another state; filter by tag across List and Board',
   await expect(page).toHaveURL(/view=board&tags=/);
   await expect(page.locator('.kanban-card')).toHaveText(/Write report/);
 });
+
+test('tag filter changes do not add history entries: Back leaves the Tasks page', async ({ page }) => {
+  await page.goto('/');
+  await newTask(page, 'Tagged', 'work');
+  await page.getByRole('navigation').getByRole('link', { name: /Calendar/ }).click();
+  await page.getByRole('navigation').getByRole('link', { name: /Tasks/ }).click();
+  const work = page.getByRole('group', { name: 'Filter by tag' }).getByRole('button', { name: '#work' });
+  await work.click();
+  await work.click();
+  await work.click();
+  await expect(page).toHaveURL(/tags=/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/calendar$/);
+});

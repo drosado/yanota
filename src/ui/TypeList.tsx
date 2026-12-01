@@ -15,12 +15,11 @@ export function TypeList() {
   const [params, setParams] = useSearchParams();
   const taskView = params.get('view') === 'board' ? 'board' : 'list';
   const tagFilter = (params.get('tags') ?? '').split(',').filter(Boolean);
-  /** Task view state lives in the URL, so switching tabs keeps the filter and reloads keep both. */
-  const setTaskParams = (view: 'list' | 'board', tags: string[]) => {
+  const setTaskParams = (view: 'list' | 'board', tags: string[], replace: boolean) => {
     const next: Record<string, string> = {};
     if (view === 'board') next.view = view;
     if (tags.length) next.tags = tags.join(',');
-    setParams(next);
+    setParams(next, { replace });
   };
 
   const sorted = [...(rows ?? [])].sort((a, b) => {
@@ -47,9 +46,10 @@ export function TypeList() {
         <TaskViews
           tasks={sorted}
           view={taskView}
-          setView={(v) => setTaskParams(v, tagFilter)}
+          setView={(v) => setTaskParams(v, tagFilter, false)}
           tags={tagFilter}
-          setTags={(tags) => setTaskParams(taskView, tags)}
+          // Filter changes replace the history entry: Back leaves the page instead of undoing them.
+          setTags={(tags) => setTaskParams(taskView, tags, true)}
         />
       ) : (
         <ul className="obj-list big">
@@ -258,7 +258,8 @@ function TagFilter({ tasks, selected, onChange, shown }: { tasks: StoredObject[]
     .map((id) => tags.get(id))
     .filter((t): t is StoredObject => !!t)
     .sort((a, b) => a.title.localeCompare(b.title));
-  if (!options.length) return null;
+  // A selected tag can be missing (deleted, or no longer on any task); Clear must stay reachable then.
+  if (!options.length && !selected.length) return null;
   const toggle = (id: string) => onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
   return (
     <div className="tag-filter" role="group" aria-label="Filter by tag">

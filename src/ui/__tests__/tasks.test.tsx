@@ -132,10 +132,25 @@ describe('task status field', () => {
     const user = userEvent.setup();
     renderAt(`/o/${t.id}`);
     const select = await screen.findByRole('combobox', { name: 'Status' });
-    expect([...select.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['—', 'To do', 'Next up', 'In progress', 'On hold', 'Done']);
+    expect([...select.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['To do', 'Next up', 'In progress', 'On hold', 'Done']);
     expect((select.parentElement!.querySelector('.status-dot') as HTMLElement).style.background).toBe('rgb(202, 138, 4)');
     await user.selectOptions(select, 'In progress');
     await waitFor(async () => expect(await statusOf(t.id)).toBe('doing'));
+  });
+
+  it('a task without a status (e.g. from an older file) shows To do, in red; there is no empty choice', async () => {
+    const t = await repo.create('task', 't', { props: { status: null } });
+    renderAt(`/o/${t.id}`);
+    const select = await screen.findByRole('combobox', { name: 'Status' });
+    expect(select).toHaveValue('todo');
+    expect((select.parentElement!.querySelector('.status-dot') as HTMLElement).style.background).toBe('rgb(220, 38, 38)');
+    expect([...select.querySelectorAll('option')].some((o) => o.value === '')).toBe(false);
+  });
+
+  it('other select fields keep their empty choice', async () => {
+    const t = await repo.create('task', 't');
+    renderAt(`/o/${t.id}`);
+    expect((await screen.findByRole('combobox', { name: 'Priority' })).querySelector('option')?.textContent).toBe('—');
   });
 
   it('keeps an unknown status from a file visible and selected', async () => {
@@ -210,7 +225,16 @@ describe('tag filter on the task views', () => {
     renderAt('/type/task?tags=GONE');
     await screen.findByRole('group', { name: 'Filter by tag' });
     expect(visibleTasks()).toEqual([]);
-    expect(screen.getByText('0 of 3 tasks')).toBeInTheDocument();
+    expect(await screen.findByText('0 of 3 tasks')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Clear' })).toBeInTheDocument();
+  });
+
+  it('keeps Clear reachable when the selected tag is on no task and no task has tags', async () => {
+    await repo.create('task', 'Untagged');
+    const user = userEvent.setup();
+    renderAt('/type/task?tags=GONE');
+    await user.click(await within(await screen.findByRole('group', { name: 'Filter by tag' })).findByRole('button', { name: 'Clear' }));
+    expect(location()).toBe('/type/task');
+    expect(await screen.findByText('Untagged')).toBeInTheDocument();
   });
 });

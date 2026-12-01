@@ -24,6 +24,8 @@ export interface FieldDef {
   options?: string[];
   /** For select fields: how each value is shown (label, and a CSS colour for badges). */
   choices?: Record<string, { label: string; color?: string }>;
+  /** For select fields: the value an unset field means; such a field offers no empty choice. */
+  default?: string;
   /** For ref/refs fields: restrict to these object types. */
   refTypes?: string[];
   /** Hidden from the properties panel (still stored). */
@@ -132,7 +134,7 @@ export const BUILTIN_TYPES: TypeSchema[] = [
     icon: '✅',
     color: '#2fa36b',
     fields: [
-      { key: 'status', label: 'Status', kind: 'select', options: TASK_STATUSES.map((s) => s.value), choices: TASK_STATUS_CHOICES },
+      { key: 'status', label: 'Status', kind: 'select', options: TASK_STATUSES.map((s) => s.value), choices: TASK_STATUS_CHOICES, default: 'todo' },
       { key: 'priority', label: 'Priority', kind: 'select', options: ['low', 'medium', 'high'] },
       { key: 'due', label: 'Due', kind: 'date' },
       { key: 'project', label: 'Project', kind: 'ref', refTypes: ['project'] },

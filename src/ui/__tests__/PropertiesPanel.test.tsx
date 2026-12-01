@@ -46,8 +46,11 @@ describe('PropertiesPanel', () => {
     await screen.findByText('Status');
     await user.selectOptions(within(field('Status')).getByRole('combobox'), 'done');
     await waitFor(async () => expect((await props(t.id)).status).toBe('done'));
-    await user.selectOptions(within(field('Status')).getByRole('combobox'), '');
-    await waitFor(async () => expect((await props(t.id)).status).toBeNull());
+    // Priority has no default, so it offers "—", which clears it.
+    await user.selectOptions(within(field('Priority')).getByRole('combobox'), 'high');
+    await waitFor(async () => expect((await props(t.id)).priority).toBe('high'));
+    await user.selectOptions(within(field('Priority')).getByRole('combobox'), '');
+    await waitFor(async () => expect((await props(t.id)).priority).toBeNull());
 
     const due = field('Due').querySelector('input')!;
     await user.type(due, '2026-12-24');
