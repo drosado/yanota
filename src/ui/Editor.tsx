@@ -172,10 +172,10 @@ export function Editor({ obj }: Props) {
             </button>
           )}
           <span className="bubble-sep" />
-          <button className={editor.isActive('bold') ? 'on' : ''} onClick={() => editor.chain().focus().toggleBold().run()}>
+          <button className={editor.isActive('bold') ? 'on' : ''} onMouseDown={(e) => e.preventDefault()} onClick={() => editor.chain().focus().toggleBold().run()}>
             <b>B</b>
           </button>
-          <button className={editor.isActive('italic') ? 'on' : ''} onClick={() => editor.chain().focus().toggleItalic().run()}>
+          <button className={editor.isActive('italic') ? 'on' : ''} onMouseDown={(e) => e.preventDefault()} onClick={() => editor.chain().focus().toggleItalic().run()}>
             <i>I</i>
           </button>
         </div>
