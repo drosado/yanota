@@ -26,6 +26,22 @@ export async function selectText(page: Page, text: string, within: Locator = edi
   await expect(page.locator('.bubble')).toBeVisible();
 }
 
+/** The stored title and body of an object, read straight from IndexedDB. */
+export async function stored(page: Page, id: string): Promise<{ title: string; body: string } | null> {
+  return page.evaluate(
+    (id) =>
+      new Promise<{ title: string; body: string } | null>((resolve, reject) => {
+        const req = indexedDB.open('yanota');
+        req.onsuccess = () => {
+          const get = req.result.transaction('objects').objectStore('objects').get(id);
+          get.onsuccess = () => resolve(get.result ? { title: get.result.title, body: get.result.body } : null);
+          get.onerror = () => reject(get.error);
+        };
+      }),
+    id,
+  );
+}
+
 /** Wait until the debounced editor save has reached IndexedDB. */
 export async function storedBody(page: Page, id: string): Promise<string> {
   return page.evaluate(
@@ -43,3 +59,14 @@ export async function storedBody(page: Page, id: string): Promise<string> {
 }
 
 export const idFromUrl = (page: Page) => new URL(page.url()).pathname.replace(/^\/o\//, '');
+
+/**
+ * Click a "New …" button and wait for the new object's page (URL changed, empty title), so that
+ * typing does not land in the page being left, which has a title input of its own.
+ */
+export async function createVia(page: Page, button: Locator) {
+  const from = page.url();
+  await button.click();
+  await expect(page).not.toHaveURL(from);
+  await expect(page.locator('.title-input')).toHaveValue('');
+}

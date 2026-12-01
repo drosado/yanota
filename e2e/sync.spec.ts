@@ -4,7 +4,7 @@
  */
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { FakeDropbox } from './fake-dropbox';
-import { editor, idFromUrl } from './helpers';
+import { createVia, editor, idFromUrl, stored } from './helpers';
 
 async function device(browser: Browser, dropbox: FakeDropbox, path = '/') {
   const ctx = await browser.newContext();
@@ -27,7 +27,7 @@ test('a note written on one device appears on the other, edits flow back', async
   const a = await device(browser, dropbox);
   await synced(a);
 
-  await a.getByRole('button', { name: /New note/ }).click();
+  await createVia(a, a.getByRole('button', { name: /New note/ }));
   await a.locator('.title-input').fill('Shared plan');
   await editor(a).click();
   await a.keyboard.type('written on A');
@@ -62,7 +62,7 @@ test('files added to Dropbox by other apps are imported', async ({ browser }) =>
 test('offline edits on both devices: nothing is lost (conflicted copy)', async ({ browser }) => {
   const dropbox = new FakeDropbox();
   const a = await device(browser, dropbox);
-  await a.getByRole('button', { name: /New note/ }).click();
+  await createVia(a, a.getByRole('button', { name: /New note/ }));
   await a.locator('.title-input').fill('Contested');
   const id = idFromUrl(a);
   await expect.poll(() => dropbox.files.get(`/notes/${id.toLowerCase()}.md`)?.content ?? '', { timeout: 10_000 }).toContain('title: Contested');
@@ -75,7 +75,7 @@ test('offline edits on both devices: nothing is lost (conflicted copy)', async (
   await b.context().setOffline(true);
   await editor(b).click();
   await b.keyboard.type('version B');
-  await b.waitForTimeout(800);
+  await expect.poll(async () => (await stored(b, id))?.body).toBe('version B');
 
   // A edits and syncs.
   await editor(a).click();
