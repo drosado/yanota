@@ -2,8 +2,16 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 export const editor = (page: Page) => page.locator('.tiptap');
 
-/** Select `text` inside the editor with a real mouse drag (like a user would). */
+/**
+ * Select `text` inside the editor with a real mouse drag (like a user would). Any existing
+ * selection is collapsed first: a drag that starts inside a selection moves that text instead.
+ */
 export async function selectText(page: Page, text: string, within: Locator = editor(page)) {
+  await page.evaluate(() => {
+    const sel = getSelection();
+    if (sel && !sel.isCollapsed) sel.collapseToEnd();
+  });
+  await expect.poll(() => page.evaluate(() => getSelection()?.isCollapsed ?? true)).toBe(true);
   const box = await within.evaluate((root, needle) => {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
