@@ -1,6 +1,7 @@
 /** The production build served under /yanota/, as on GitHub Pages. */
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { FakeDropbox } from './fake-dropbox';
 import { editor, selectText } from './helpers';
 
 test('the app works under the /yanota/ base path', async ({ page }) => {
@@ -31,7 +32,7 @@ test('the app works under the /yanota/ base path', async ({ page }) => {
 
   // The Dropbox redirect URI shown in Settings includes the base.
   await page.goto('./settings');
-  await page.getByText('How to get an app key').click();
+  await page.getByText('Advanced: use your own Dropbox app').click();
   await expect(page.getByText('http://localhost:4174/yanota/auth/dropbox')).toBeVisible();
 
   expect(failed).toEqual([]);
@@ -41,4 +42,34 @@ test('the build has a 404.html identical to index.html (GitHub Pages fallback fo
   const index = readFileSync(new URL('../dist-pages/index.html', import.meta.url), 'utf8');
   expect(readFileSync(new URL('../dist-pages/404.html', import.meta.url), 'utf8')).toBe(index);
   expect(index).toContain('src="/yanota/assets/');
+});
+
+test('under the production Content-Security-Policy, Dropbox sync, the editor and the graph work', async ({ page }) => {
+  const dropbox = new FakeDropbox();
+  await dropbox.attach(page.context());
+  await page.addInitScript(() => {
+    (window as unknown as { cspViolations: string[] }).cspViolations = [];
+    document.addEventListener('securitypolicyviolation', (e) =>
+      (window as unknown as { cspViolations: string[] }).cspViolations.push(`${e.violatedDirective} ${e.blockedURI}`),
+    );
+  });
+  const refused: string[] = [];
+  page.on('console', (m) => /Refused to|Content Security Policy/i.test(m.text()) && refused.push(m.text()));
+
+  await page.goto('./');
+  expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')).toContain("script-src 'self'");
+  await expect(page.locator('.sync-status')).toHaveText(/Synced/, { timeout: 10_000 });
+
+  await editor(page).click();
+  await page.keyboard.type('Synced under CSP with Anna');
+  await selectText(page, 'Anna');
+  await page.locator('.bubble').getByRole('button', { name: /Person/ }).click();
+  await expect.poll(() => [...dropbox.files.keys()].some((k) => k.startsWith('/people/')), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => [...dropbox.files.keys()].some((k) => k.startsWith('/daily/')), { timeout: 10_000 }).toBe(true);
+
+  await page.getByRole('navigation').getByRole('link', { name: /Graph/ }).click();
+  await expect(page.locator('.graph-box canvas')).toBeVisible();
+
+  expect(await page.evaluate(() => (window as unknown as { cspViolations: string[] }).cspViolations)).toEqual([]);
+  expect(refused).toEqual([]);
 });

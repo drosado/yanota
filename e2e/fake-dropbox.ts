@@ -17,6 +17,10 @@ export class FakeDropbox {
   requests: string[] = [];
   /** Paths deleted through the API, in order. */
   deletes: string[] = [];
+  /** Number of token revocations received. */
+  revoked = 0;
+
+  constructor(readonly accountId = 'dbid:test-account') {}
 
   private display = new Map<string, string>();
 
@@ -64,6 +68,11 @@ export class FakeDropbox {
     switch (endpoint) {
       case '/oauth2/token':
         return this.json(route, { access_token: 'token', expires_in: 14400 });
+      case '/2/users/get_current_account':
+        return this.json(route, { account_id: this.accountId, name: { display_name: 'Test User' } });
+      case '/2/auth/token/revoke':
+        this.revoked++;
+        return this.json(route, null);
       case '/2/files/list_folder':
         return this.json(route, { entries: [...this.files.keys()].map((k) => this.entry(k)), cursor: String(this.seq), has_more: false });
       case '/2/files/list_folder/continue': {

@@ -90,3 +90,14 @@ test('offline edits on both devices: nothing is lost (conflicted copy)', async (
   expect(contents.some((c) => c.includes('version A') && c.includes('(conflicted copy'))).toBe(true);
   expect(dropbox.files.get(`/notes/${id.toLowerCase()}.md`)!.content).toContain('version B');
 });
+
+test('Settings → Disconnect revokes yanota\'s access at Dropbox and stops syncing', async ({ browser }) => {
+  const dropbox = new FakeDropbox();
+  const a = await device(browser, dropbox, '/settings');
+  await synced(a);
+  await a.getByRole('button', { name: 'Disconnect' }).click();
+  await expect(a.getByRole('button', { name: 'Connect Dropbox' })).toBeVisible();
+  expect(dropbox.revoked).toBe(1);
+  expect(await a.evaluate(() => localStorage.getItem('yanota.dropbox.tokens'))).toBeNull();
+  await expect(a.locator('.sync-status')).toHaveText(/Local only/);
+});

@@ -21,10 +21,41 @@ function spaFallback(): Plugin {
   };
 }
 
+/**
+ * Content-Security-Policy for production builds (GitHub Pages cannot send headers, so it is a
+ * meta tag; the dev server's inline scripts would violate it). Scripts only from this origin;
+ * network only to this origin and Dropbox's API hosts. Inline styles are allowed because React
+ * and ProseMirror set style attributes.
+ */
+export const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self' https://api.dropboxapi.com https://content.dropboxapi.com",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+].join('; ');
+
+function contentSecurityPolicy(): Plugin {
+  return {
+    name: 'yanota-csp',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'pre',
+      handler: (html) =>
+        html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`),
+    },
+  };
+}
+
 export default defineConfig({
   // `/` locally; the GitHub Pages build sets BASE_PATH=/yanota/.
   base: process.env.BASE_PATH ?? '/',
-  plugins: [react(), spaFallback()],
+  plugins: [react(), spaFallback(), contentSecurityPolicy()],
   server: { port: 5173, strictPort: true },
   test: {
     environment: 'node',

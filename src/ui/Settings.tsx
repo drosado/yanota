@@ -1,18 +1,35 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
-import { db, dropboxRedirectUri, getDropboxAppKey, setDropboxAppKey, syncManager, tokenStore, useSyncStatus } from '../app';
+import {
+  buildDropboxAppKey,
+  db,
+  dropboxRedirectUri,
+  getDropboxAppKey,
+  getDropboxAppKeyOverride,
+  setDropboxAppKey,
+  syncManager,
+  tokenStore,
+  useSyncStatus,
+} from '../app';
 import { exportFileName, exportFiles, exportZip } from '../core/export';
 import { startDropboxAuth } from '../core/storage/dropbox';
 import { downloadFile } from './download';
 
 export function Settings() {
   const status = useSyncStatus();
-  const [appKey, setAppKey] = useState(getDropboxAppKey());
   const connected = !!tokenStore.load();
+  const appKey = getDropboxAppKey();
+  const [busy, setBusy] = useState(false);
 
-  const connect = async () => {
-    setDropboxAppKey(appKey);
-    await startDropboxAuth(appKey.trim(), dropboxRedirectUri());
+  const connect = () => startDropboxAuth(getDropboxAppKey(), dropboxRedirectUri());
+
+  const disconnect = async () => {
+    setBusy(true);
+    try {
+      await syncManager.disconnect();
+    } finally {
+      setBusy(false);
+    }
   };
 
   const resetCache = async () => {
@@ -35,14 +52,15 @@ export function Settings() {
       <section className="section">
         <h3>Storage · Dropbox</h3>
         <p className="muted">
-          Every object is stored as a Markdown file in <code>Dropbox/Apps/&lt;your app name&gt;/</code>. Edits are saved locally
+          Connect your Dropbox to back up your notes and use them on several devices. Every object is stored as a Markdown file in
+          yanota&apos;s own folder under <code>Dropbox/Apps/</code>; yanota can only access that folder. Edits are saved in this browser
           first and synced automatically, so yanota keeps working offline.
         </p>
         <div className="prop">
           <label>Status</label>
           <div className="prop-value">
             {!status.connected ? (
-              'Not connected (local only)'
+              'Not connected: notes are only in this browser'
             ) : (
               <>
                 {status.state}
@@ -53,67 +71,79 @@ export function Settings() {
             {status.error && <div className="error">{status.error}</div>}
           </div>
         </div>
-        <div className="prop">
-          <label>App key</label>
-          <div className="prop-value">
-            <input value={appKey} onChange={(e) => setAppKey(e.target.value)} placeholder="e.g. a1b2c3d4e5f6g7h" />
-          </div>
-        </div>
         <div className="row">
           {connected ? (
             <>
               <button className="primary" onClick={() => syncManager.syncNow()}>
                 Sync now
               </button>
-              <button onClick={connect} disabled={!appKey.trim()}>
-                Reconnect
+              {status.state === 'unauthorized' && (
+                <button onClick={connect} disabled={!appKey}>
+                  Reconnect
+                </button>
+              )}
+              <button onClick={disconnect} disabled={busy}>
+                Disconnect
               </button>
-              <button onClick={() => syncManager.disconnect()}>Disconnect</button>
               <button className="danger" onClick={resetCache}>
                 Re-download from Dropbox
               </button>
             </>
           ) : (
-            <button className="primary" onClick={connect} disabled={!appKey.trim()}>
+            <button className="primary" onClick={connect} disabled={!appKey}>
               Connect Dropbox
             </button>
           )}
         </div>
+        {connected && (
+          <p className="muted small">Disconnecting revokes yanota's access at Dropbox; your notes stay in this browser and in Dropbox.</p>
+        )}
 
-        <details className="help">
-          <summary>How to get an app key (one-time setup)</summary>
-          <ol>
-            <li>
-              Go to <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noreferrer">dropbox.com/developers/apps</a> →{' '}
-              <b>Create app</b>.
-            </li>
-            <li>
-              Choose <b>Scoped access</b> and <b>App folder</b>, and give it a name (e.g. <code>yanota</code>).
-            </li>
-            <li>
-              In <b>Permissions</b>, enable <code>files.metadata.read</code>, <code>files.content.read</code> and{' '}
-              <code>files.content.write</code>, then <b>Submit</b>.
-            </li>
-            <li>
-              In <b>Settings → OAuth 2 → Redirect URIs</b>, add <code>{dropboxRedirectUri()}</code>.
-            </li>
-            <li>
-              Copy the <b>App key</b> into the field above and click <b>Connect Dropbox</b>. (No app secret is needed: yanota uses
-              PKCE.)
-            </li>
-          </ol>
-        </details>
-      </section>
-
-      <section className="section">
-        <h3>Coming later</h3>
-        <ul className="muted">
-          <li>Google Calendar sync for meetings</li>
-          <li>Other storage backends: Amazon S3, Google Drive, local folder (desktop app)</li>
-          <li>Custom object types with your own fields</li>
-        </ul>
+        <AdvancedDropbox />
       </section>
     </div>
+  );
+}
+
+/** For people running their own copy of yanota at another address: their own Dropbox app. */
+function AdvancedDropbox() {
+  const [key, setKey] = useState(getDropboxAppKeyOverride());
+  const [saved, setSaved] = useState(getDropboxAppKeyOverride());
+  const save = (value: string) => {
+    setDropboxAppKey(value);
+    setSaved(getDropboxAppKeyOverride());
+    setKey(getDropboxAppKeyOverride());
+  };
+  return (
+    <details className="help">
+      <summary>Advanced: use your own Dropbox app</summary>
+      <p className="muted">
+        Only needed if you run your own copy of yanota at another address. This browser then connects through your app instead of
+        yanota&apos;s ({buildDropboxAppKey() ? <code>{buildDropboxAppKey()}</code> : 'none in this build'}).
+      </p>
+      <ol>
+        <li>
+          Go to <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noreferrer">dropbox.com/developers/apps</a> →{' '}
+          <b>Create app</b>: <b>Scoped access</b>, <b>App folder</b>, any unique name.
+        </li>
+        <li>
+          In <b>Permissions</b>, enable <code>files.metadata.read</code>, <code>files.content.read</code> and{' '}
+          <code>files.content.write</code>, then <b>Submit</b>.
+        </li>
+        <li>
+          In <b>Settings → OAuth 2 → Redirect URIs</b>, add <code>{dropboxRedirectUri()}</code>.
+        </li>
+        <li>Paste the <b>App key</b> below (no app secret is needed: yanota uses PKCE).</li>
+      </ol>
+      <div className="row">
+        <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="App key" aria-label="Your Dropbox app key" />
+        <button onClick={() => save(key)} disabled={key.trim() === saved}>
+          Save
+        </button>
+        {saved && <button onClick={() => save('')}>Use yanota&apos;s app</button>}
+      </div>
+      {saved && <p className="muted small">This browser uses your app key; disconnect and connect again to switch.</p>}
+    </details>
   );
 }
 

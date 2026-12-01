@@ -3,7 +3,8 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, getDropboxAppKey, repo, setDropboxAppKey, syncManager, tokenStore } from '../../app';
-import { finishDropboxAuth, startDropboxAuth } from '../../core/storage/dropbox';
+import { BUILTIN_DROPBOX_APP_KEY } from '../../config';
+import { finishDropboxAuth, startDropboxAuth, type TokenStore } from '../../core/storage/dropbox';
 import type { MemoryStorage } from '../../core/storage/memory';
 import { DropboxCallback } from '../DropboxCallback';
 import { syncLabel } from '../Sidebar';
@@ -11,6 +12,9 @@ import { renderAt, resetDb } from './helpers';
 
 // Replace the Dropbox adapter with the in-memory one; keep everything else real.
 const remotes: MemoryStorage[] = [];
+/** Refresh tokens each revoke() was called with; `revokeError` makes the next revoke fail. */
+const revoked: (string | undefined)[] = [];
+let revokeError: Error | null = null;
 vi.mock('../../core/storage/dropbox', async (importOriginal) => {
   const { MemoryStorage } = await import('../../core/storage/memory');
   return {
@@ -18,9 +22,20 @@ vi.mock('../../core/storage/dropbox', async (importOriginal) => {
     startDropboxAuth: vi.fn(),
     finishDropboxAuth: vi.fn(),
     DropboxStorage: class extends MemoryStorage {
-      constructor() {
+      constructor(
+        _key: string,
+        private store: TokenStore,
+      ) {
         super();
         remotes.push(this);
+      }
+      async revoke() {
+        revoked.push(this.store.load()?.refreshToken);
+        if (revokeError) {
+          const e = revokeError;
+          revokeError = null;
+          throw e;
+        }
       }
     },
   };
@@ -32,6 +47,8 @@ beforeEach(async () => {
   await resetDb();
   localStorage.clear();
   remotes.length = 0;
+  revoked.length = 0;
+  revokeError = null;
   syncManager.connect();
 });
 afterEach(() => {
@@ -93,13 +110,23 @@ describe('SyncManager', () => {
     expect(syncManager.status.lastSync).toBeNull();
   });
 
-  it('disconnect forgets the tokens and goes local-only', async () => {
-    setDropboxAppKey('key');
+  it('disconnect revokes the token at Dropbox, forgets it and goes local-only', async () => {
     tokenStore.save(TOKENS);
     syncManager.connect();
-    syncManager.disconnect();
+    await syncManager.disconnect();
+    expect(revoked).toEqual(['R']);
     expect(tokenStore.load()).toBeNull();
     expect(syncManager.status.connected).toBe(false);
+  });
+
+  it('disconnect still disconnects when revocation fails (e.g. offline)', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    tokenStore.save(TOKENS);
+    syncManager.connect();
+    revokeError = new Error('offline');
+    await syncManager.disconnect();
+    expect(revoked).toEqual(['R']);
+    expect(tokenStore.load()).toBeNull();
   });
 
   it('init wires local edits, window focus and coming online to sync', async () => {
@@ -147,29 +174,60 @@ describe('syncLabel', () => {
 });
 
 describe('Settings page', () => {
-  it('connect needs an app key, stores it and starts OAuth with the callback URL', async () => {
+  it('Connect Dropbox works with no setup, using yanota\'s built-in app key', async () => {
     const user = userEvent.setup();
     renderAt('/settings');
     const connect = await screen.findByRole('button', { name: 'Connect Dropbox' });
-    expect(connect).toBeDisabled();
-    await user.type(screen.getByPlaceholderText(/a1b2c3/), 'mykey');
+    expect(connect).toBeEnabled();
+    expect(getDropboxAppKey()).toBe(BUILTIN_DROPBOX_APP_KEY);
     await user.click(connect);
-    expect(getDropboxAppKey()).toBe('mykey');
-    expect(startDropboxAuth).toHaveBeenCalledWith('mykey', `${window.location.origin}/auth/dropbox`);
-    expect(screen.getByText(`${window.location.origin}/auth/dropbox`)).toBeInTheDocument(); // setup help
+    expect(startDropboxAuth).toHaveBeenCalledWith(BUILTIN_DROPBOX_APP_KEY, `${window.location.origin}/auth/dropbox`);
+    expect(screen.getByText(/Not connected: notes are only in this browser/)).toBeInTheDocument();
   });
 
-  it('when connected: sync now, disconnect', async () => {
-    setDropboxAppKey('key');
+  it('Advanced: a per-browser app key overrides the built-in one, and can be cleared', async () => {
+    const user = userEvent.setup();
+    renderAt('/settings');
+    await user.click(await screen.findByText('Advanced: use your own Dropbox app'));
+    expect(screen.getByText(`${window.location.origin}/auth/dropbox`)).toBeInTheDocument(); // redirect URI to register
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toBeDisabled();
+    await user.type(screen.getByRole('textbox', { name: 'Your Dropbox app key' }), '  mykey ');
+    await user.click(save);
+    expect(getDropboxAppKey()).toBe('mykey');
+    await user.click(screen.getByRole('button', { name: 'Connect Dropbox' }));
+    expect(startDropboxAuth).toHaveBeenLastCalledWith('mykey', `${window.location.origin}/auth/dropbox`);
+    await user.click(screen.getByRole('button', { name: /Use yanota.s app/ }));
+    expect(getDropboxAppKey()).toBe(BUILTIN_DROPBOX_APP_KEY);
+  });
+
+  it('when connected: sync now, disconnect (revokes); Reconnect only when Dropbox needs a new login', async () => {
     tokenStore.save(TOKENS);
     syncManager.connect();
+    await waitFor(() => expect(syncManager.status.state).toBe('idle'));
     const syncNow = vi.spyOn(syncManager, 'syncNow');
     const user = userEvent.setup();
     renderAt('/settings');
     await user.click(await screen.findByRole('button', { name: 'Sync now' }));
     expect(syncNow).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Disconnect' }));
-    expect(tokenStore.load()).toBeNull();
+    await waitFor(() => expect(tokenStore.load()).toBeNull());
+    expect(revoked).toEqual(['R']);
+  });
+
+  it('shows Reconnect when Dropbox rejected the login', async () => {
+    tokenStore.save(TOKENS);
+    syncManager.connect();
+    await waitFor(() => expect(syncManager.status.state).toBe('idle'));
+    const { AuthError } = await import('../../core/storage/types');
+    vi.spyOn(remotes[0], 'list').mockRejectedValueOnce(new AuthError('expired'));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const user = userEvent.setup();
+    renderAt('/settings');
+    act(() => syncManager.syncNow());
+    await user.click(await screen.findByRole('button', { name: 'Reconnect' }));
+    expect(startDropboxAuth).toHaveBeenCalledWith(BUILTIN_DROPBOX_APP_KEY, `${window.location.origin}/auth/dropbox`);
   });
 
   it('re-download warns about unsynced changes and clears the local copy', async () => {
@@ -208,6 +266,15 @@ describe('Dropbox OAuth callback page', () => {
     expect(finishDropboxAuth).toHaveBeenCalledWith('key', `${window.location.origin}/auth/dropbox`, new URLSearchParams('code=C&state=S'));
     expect(tokenStore.load()).toEqual(TOKENS);
     expect(syncManager.status.connected).toBe(true);
+  });
+
+  it('reconnecting revokes the previous token after saving the new one', async () => {
+    tokenStore.save({ ...TOKENS, refreshToken: 'OLD' });
+    vi.mocked(finishDropboxAuth).mockResolvedValueOnce({ ...TOKENS, refreshToken: 'NEW' });
+    renderAt('/auth/dropbox', <DropboxCallback />);
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/settings'));
+    expect(tokenStore.load()?.refreshToken).toBe('NEW');
+    await waitFor(() => expect(revoked).toEqual(['OLD']));
   });
 
   it('shows the error when the exchange fails', async () => {

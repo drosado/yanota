@@ -111,3 +111,12 @@ describe('markdown edge cases', () => {
     expect(parseObject('---\ntype: person\n---\n', 'notes/a.md').type).toBe('person');
   });
 });
+
+describe('untrusted front matter', () => {
+  it('ignores keys that would reach object internals (__proto__, constructor, prototype)', () => {
+    const o = parseObject('---\nid: A\n__proto__: [1, 2]\nconstructor: x\nprototype: y\nstatus: ok\n---\n', 'notes/a.md');
+    expect(Object.getPrototypeOf(o.props)).toBe(Object.prototype);
+    expect(Object.keys(o.props)).toEqual(['status']);
+    expect(({} as Record<string, unknown>)[0]).toBeUndefined();
+  });
+});

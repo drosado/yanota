@@ -48,4 +48,6 @@ export interface RemoteStorage {
    * (throws ConflictError otherwise). A file that no longer exists is not an error.
    */
   remove(path: string, expectedRev?: string): Promise<void>;
+  /** Id of the account the storage belongs to, if the backend has accounts. */
+  accountId?(): Promise<string>;
 }

@@ -308,3 +308,21 @@ describe('DropboxStorage.remove error mapping', () => {
     await expect(s().remove('a.md')).rejects.toBeInstanceOf(DropboxApiError);
   });
 });
+
+describe('DropboxStorage account and revocation', () => {
+  it('accountId reads the current account', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(json({ account_id: 'dbid:AAA', name: {} }));
+    vi.stubGlobal('fetch', fetch);
+    expect(await s().accountId()).toBe('dbid:AAA');
+    expect(fetch.mock.calls[0][0]).toBe('https://api.dropboxapi.com/2/users/get_current_account');
+    expect(fetch.mock.calls[0][1].body).toBe('null');
+  });
+
+  it('revoke calls the token revocation endpoint', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(json(null));
+    vi.stubGlobal('fetch', fetch);
+    await s().revoke();
+    expect(fetch.mock.calls[0][0]).toBe('https://api.dropboxapi.com/2/auth/token/revoke');
+    expect(fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer AT');
+  });
+});
