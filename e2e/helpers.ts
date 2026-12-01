@@ -5,16 +5,18 @@ export const editor = (page: Page) => page.locator('.tiptap');
 /** Collapse the selection in the editor's own state and in the page, until both stay collapsed. */
 export async function collapseSelection(page: Page, within: Locator = editor(page)) {
   // ProseMirror writes its state selection back into the page when it re-renders or regains focus,
-  // so collapsing only the page's selection can be undone; collapse both, and repeat until stable.
+  // which undoes a collapse of the page's selection alone.
   await expect
     .poll(() =>
       within.evaluate((root) => {
         type Ed = { state: { selection: { empty: boolean; to: number } }; commands: { setTextSelection: (pos: number) => boolean } };
-        const ed = (root.closest('.tiptap') as (Element & { editor?: Ed }) | null)?.editor;
-        if (ed && !ed.state.selection.empty) ed.commands.setTextSelection(ed.state.selection.to);
+        const host = root.closest('.tiptap') ?? root.querySelector('.tiptap');
+        const ed = (host as (Element & { editor?: Ed }) | null)?.editor;
         const sel = getSelection();
+        const collapsed = (sel?.isCollapsed ?? true) && (!ed || ed.state.selection.empty);
+        if (ed && !ed.state.selection.empty) ed.commands.setTextSelection(ed.state.selection.to);
         if (sel && !sel.isCollapsed) sel.collapseToEnd();
-        return (sel?.isCollapsed ?? true) && (!ed || ed.state.selection.empty);
+        return collapsed;
       }),
     )
     .toBe(true);

@@ -141,11 +141,11 @@ test('formatting from the bubble never takes the focus away from the editor', as
   await selectText(page, 'focus');
   // The click handlers give the focus back right away, so count losses instead of checking the end state.
   await editor(page).evaluate((el) => {
-    (window as unknown as { blurs: number }).blurs = 0;
-    el.addEventListener('focusout', () => (window as unknown as { blurs: number }).blurs++);
+    el.dataset.blurs = '0';
+    el.addEventListener('focusout', () => (el.dataset.blurs = String(Number(el.dataset.blurs) + 1)));
   });
   await page.locator('.bubble').getByRole('button', { name: 'B' }).click();
   await page.locator('.bubble').getByRole('button', { name: 'I', exact: true }).click();
-  expect(await page.evaluate(() => (window as unknown as { blurs: number }).blurs)).toBe(0);
+  expect(await editor(page).getAttribute('data-blurs')).toBe('0');
   await expect(editor(page).locator('strong em, em strong')).toHaveText('focus');
 });
