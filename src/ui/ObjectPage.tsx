@@ -3,13 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { db, repo } from '../app';
 import type { StoredObject } from '../core/db';
-import { formatDailyTitle, todayISO } from '../core/repo';
+import { dailyDate, formatDailyTitle, todayISO, virtualDaily } from '../core/repo';
 import { dailyId, getType, type YObject } from '../core/types';
 import { ObjectChip, TagPill } from './common';
 import { Editor } from './Editor';
 import { PropertiesPanel } from './PropertiesPanel';
-
-const DAILY_ID = /^daily-(\d{4}-\d{2}-\d{2})$/;
 
 export function ObjectPage() {
   const { id = '' } = useParams();
@@ -18,20 +16,25 @@ export function ObjectPage() {
   // query resolves: never show (or let the user edit) the old object under the new URL.
   const res = live?.id === id ? live : undefined;
 
-  // Daily notes are created the first time you open their day.
-  const dailyDate = DAILY_ID.exec(id)?.[1];
-  useEffect(() => {
-    if (res && !res.obj && dailyDate) void repo.daily(dailyDate);
-  }, [res, dailyDate]);
+  // A day without a daily note shows an unsaved one; the first edit creates it (Repo.update).
+  const date = dailyDate(id);
 
   if (!res) return null;
-  if (!res.obj) return dailyDate ? null : <div className="page empty-page">This object doesn’t exist (anymore).</div>;
-  return <ObjectView key={id} obj={res.obj} />;
+  if (!res.obj && !date) return <div className="page empty-page">This object doesn’t exist (anymore).</div>;
+  return <ObjectView key={id} obj={res.obj ?? virtualDaily(date!)} saved={!!res.obj} />;
 }
 
-function ObjectView({ obj }: { obj: YObject }) {
+function ObjectView({ obj, saved }: { obj: YObject; saved: boolean }) {
   const t = getType(obj.type);
   const navigate = useNavigate();
+
+  // Leaving a daily note that ended up empty deletes it.
+  useEffect(() => {
+    if (obj.type !== 'daily') return;
+    return () => {
+      void repo.removeIfEmptyDaily(obj.id);
+    };
+  }, [obj.id, obj.type]);
 
   const remove = async () => {
     const tagged = obj.type === 'tag' ? (await repo.taggedWith(obj.id)).length : 0;
@@ -52,9 +55,11 @@ function ObjectView({ obj }: { obj: YObject }) {
         <Link className="link-btn" to={`/graph?focus=${obj.id}`}>
           🕸️ Graph
         </Link>
-        <button className="link-btn danger" onClick={remove}>
-          Delete
-        </button>
+        {saved && (
+          <button className="link-btn danger" onClick={remove}>
+            Delete
+          </button>
+        )}
       </div>
       <TitleInput obj={obj} />
       <PropertiesPanel obj={obj} />

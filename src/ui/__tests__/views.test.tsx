@@ -92,7 +92,8 @@ describe('calendar', () => {
     await repo.create('task', 'Done thing', { props: { due: `${month}-15`, status: 'done' } });
     await repo.create('project', 'Launch', { props: { due: `${month}-20` } });
     await repo.create('note', 'Undated');
-    await repo.daily(`${month}-03`);
+    await repo.update(`daily-${month}-03`, { body: 'wrote something' });
+    await repo.daily(`${month}-04`); // exists but empty: not highlighted
     renderAt('/calendar');
     const cell = async (iso: string) =>
       within((await screen.findAllByRole('link')).find((a) => a.getAttribute('href') === `/o/daily-${iso}`)!.parentElement!);
@@ -102,6 +103,7 @@ describe('calendar', () => {
     expect(d15.getByText(/Done thing/)).toHaveClass('done');
     expect((await cell(`${month}-20`)).getByText(/Launch/)).toBeInTheDocument();
     expect((await cell(`${month}-03`)).getByText('3')).toHaveClass('has-daily');
+    expect((await cell(`${month}-04`)).getByText('4')).not.toHaveClass('has-daily');
     expect(screen.queryByText(/Undated/)).toBeNull();
     expect(document.querySelector(`.calendar a[href="/o/daily-${today}"]`)!.closest('.cal-day')).toHaveClass('today');
   });

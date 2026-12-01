@@ -15,6 +15,8 @@ export class FakeDropbox {
   private log: { seq: number; key: string }[] = [];
   private seq = 0;
   requests: string[] = [];
+  /** Paths deleted through the API, in order. */
+  deletes: string[] = [];
 
   private display = new Map<string, string>();
 
@@ -73,7 +75,11 @@ export class FakeDropbox {
         return this.json(route, { cursor: String(this.seq) });
       case '/2/files/delete_v2': {
         const key = String(body.path).toLowerCase();
-        if (!this.files.delete(key)) return this.json(route, { error_summary: 'path_lookup/not_found/' }, 409);
+        const cur = this.files.get(key);
+        if (!cur) return this.json(route, { error_summary: 'path_lookup/not_found/' }, 409);
+        if (body.parent_rev && body.parent_rev !== cur.rev) return this.json(route, { error_summary: 'path_write/conflict/file/' }, 409);
+        this.files.delete(key);
+        this.deletes.push(key);
         this.touch(key);
         return this.json(route, { metadata: {} });
       }

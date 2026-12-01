@@ -276,3 +276,23 @@ describe('Dropbox OAuth (PKCE)', () => {
     await expect(finishDropboxAuth('K', 'cb', new URLSearchParams('code=C&state=S'))).rejects.toBeInstanceOf(AuthError);
   });
 });
+
+describe('DropboxStorage.remove with an expected revision', () => {
+  it('sends parent_rev and maps a conflict to ConflictError', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(json({}))
+      .mockResolvedValueOnce(text('{"error_summary": "path_write/conflict/file/.."}', 409));
+    vi.stubGlobal('fetch', fetch);
+    await s().remove('daily/2026-11-27.md', 'r9');
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ path: '/daily/2026-11-27.md', parent_rev: 'r9' });
+    await expect(s().remove('daily/2026-11-27.md', 'r9')).rejects.toBeInstanceOf(ConflictError);
+  });
+
+  it('without an expected revision, sends no parent_rev', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(json({}));
+    vi.stubGlobal('fetch', fetch);
+    await s().remove('a.md');
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ path: '/a.md' });
+  });
+});

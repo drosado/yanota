@@ -101,7 +101,7 @@ backlinks are a single indexed query and the graph is built straight from the in
 list(cursor?) → { changed: {path, rev}[], deleted: path[], cursor, reset }
 read(path)    → { content, rev }
 write(path, content, expectedRev | null) → { rev }   // throws ConflictError on rev mismatch
-remove(path, expectedRev?)
+remove(path, expectedRev?)  // deletes only that revision; ConflictError if it changed
 ```
 
 Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
@@ -111,7 +111,10 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
    **conflict**: the local edit stays, the remote version is kept as a
    "(conflicted copy)" object so nothing is lost.
 2. **Push**: every dirty object is written with `expectedRev = remoteRev` (optimistic
-   concurrency). A rev mismatch triggers a pull and retry on the next cycle.
+   concurrency), and deletions are sent the same way, so a device never deletes an edit it
+   has not seen. A rev mismatch triggers a pull and retry; for a deletion the remote edit
+   wins and the object comes back. An object edited again while its deletion is being
+   pushed is kept and uploaded as a new file.
 3. Triggers: on edits (debounced), every 30 s, on window focus, and manually.
 
 ## Roadmap
@@ -127,10 +130,23 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
 - [x] Graph view (global + focused neighbourhood)
 - [x] Calendar month view (daily notes, meetings, task deadlines)
 - [x] Tags on every object (tags are objects with a color; tag page; inline create)
+- [x] Daily notes exist only once written in: a day's page is unsaved until its first edit,
+      empty daily notes are deleted (on leaving the day and at startup), and the calendar
+      marks only days whose note has content
+
+**Next, in this order (agreed 2026-12-01)**
+1. CI: GitHub Actions running typecheck, unit/component and e2e tests on pull requests,
+   required to pass before merging into `master`
+2. Hosting on GitHub Pages, then a Dropbox security review and one-click connect: a
+   built-in yanota app key (a PKCE public client, so the key is not a secret) so users never
+   create a Dropbox app themselves, token revocation on disconnect, a Content-Security-Policy
+3. Preferences: themes, colour palettes, fonts; per device, with optional sync
+4. Google sign-in, then a Google Drive adapter (`drive.file` scope: only files yanota
+   creates), then Google Calendar: import events as meeting objects (read-only access),
+   attendees matched to people by email
 
 **Phase 2**
-- Google Calendar sync for meetings (OAuth, `events.list` with `syncToken`, two-way for
-  events created in yanota, `gcalEventId` on meetings)
+- Google Calendar: push meetings to the calendar / two-way sync (after import, above)
 - Full-text search (MiniSearch over the local index)
 - `[[` / `@` inline mention autocomplete in the editor
 - Task views (by status / due / project), embedded object queries in pages
@@ -138,6 +154,6 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
 
 **Phase 3**
 - User-defined object types (schemas stored as data, schema editor UI)
-- Additional storage adapters: S3, Google Drive, local folder (Tauri)
+- Additional storage adapters: S3, local folder (Tauri); export
 - Tauri desktop + mobile wrapper
 - Attachments / images (stored next to objects in the remote)

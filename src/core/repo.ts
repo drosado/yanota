@@ -47,15 +47,31 @@ export class Repo {
       props: { ...defaultProps(type), ...(type === 'tag' ? { color: defaultTagColor(title) } : {}), ...init.props },
       body: init.body ?? '',
     };
-    await this.db.objects.put(toStored(obj, { remoteRev: null, dirty: 1, version: 1 }));
+    await this.db.transaction('rw', this.db.objects, async () => {
+      // Re-creating an object whose deletion has not been pushed yet (e.g. a daily note that was
+      // cleaned up and is written again) keeps its remote revision, so the push updates that file.
+      const prev = init.id ? await this.db.objects.get(init.id) : undefined;
+      await this.db.objects.put(
+        toStored(obj, { remoteRev: prev?.remoteRev ?? null, dirty: 1, version: (prev?.version ?? 0) + 1, path: prev?.path }),
+      );
+    });
     this.changed();
     return obj;
   }
 
+  /**
+   * Apply a patch. A daily note that does not exist yet is created by its first edit, so
+   * opening a day never creates an empty note.
+   */
   async update(id: string, patch: ObjectPatch): Promise<YObject | undefined> {
     let result: StoredObject | undefined;
     await this.db.transaction('rw', this.db.objects, async () => {
-      const cur = await this.db.objects.get(id);
+      let cur = await this.db.objects.get(id);
+      const date = dailyDate(id);
+      if ((!cur || cur.deleted) && date) {
+        await this.create('daily', formatDailyTitle(date), { id, props: { date } });
+        cur = await this.db.objects.get(id);
+      }
       if (!cur || cur.deleted) return;
       const next: YObject = {
         id: cur.id,
@@ -118,6 +134,25 @@ export class Repo {
     return (await this.findTag(title)) ?? this.create('tag', title);
   }
 
+  /** Delete the daily note `id` if it has no content. Returns whether it was deleted. */
+  async removeIfEmptyDaily(id: string): Promise<boolean> {
+    const cur = await this.get(id);
+    if (!cur || !isEmptyDaily(cur)) return false;
+    await this.remove(id);
+    return true;
+  }
+
+  /** Delete every daily note without content, except `except`. Returns how many were deleted. */
+  async removeEmptyDailies(except?: string): Promise<number> {
+    const empty = await this.db.objects
+      .where('type')
+      .equals('daily')
+      .filter((o) => !o.deleted && o.id !== except && isEmptyDaily(o))
+      .primaryKeys();
+    for (const id of empty) await this.remove(id);
+    return empty.length;
+  }
+
   /** The daily note for a date (YYYY-MM-DD), created on first access. */
   async daily(date: string): Promise<YObject> {
     const id = dailyId(date);
@@ -125,6 +160,26 @@ export class Repo {
     if (existing) return existing;
     return this.create('daily', formatDailyTitle(date), { id, props: { date } });
   }
+}
+
+const DAILY_ID = /^daily-(\d{4}-\d{2}-\d{2})$/;
+
+/** The date of a daily note id (`daily-YYYY-MM-DD`), or undefined for other ids. */
+export function dailyDate(id: string): string | undefined {
+  return DAILY_ID.exec(id)?.[1];
+}
+
+/** A daily note has content once it has text, tags, or a title other than its date. */
+export function isEmptyDaily(o: Pick<YObject, 'type' | 'title' | 'body' | 'props'>): boolean {
+  if (o.type !== 'daily') return false;
+  const tags = o.props.tags;
+  const date = typeof o.props.date === 'string' ? o.props.date : '';
+  return o.body.trim() === '' && !(Array.isArray(tags) && tags.length) && (o.title === '' || o.title === formatDailyTitle(date));
+}
+
+/** An unsaved daily note for a date: what a day's page shows until its first edit. */
+export function virtualDaily(date: string): YObject {
+  return { id: dailyId(date), type: 'daily', title: formatDailyTitle(date), created: '', updated: '', props: { date }, body: '' };
 }
 
 export function formatDailyTitle(date: string): string {
