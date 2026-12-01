@@ -247,6 +247,16 @@ Never commit or push directly to `master`: every change goes through a pull requ
 feature branch (the `open-pr` skill in [.claude/skills/open-pr/](.claude/skills/open-pr/) runs that
 workflow). Never merge a pull request yourself.
 
+## Licensing
+
+yanota is **GPL-3.0-or-later** ([LICENSE](LICENSE), `license` in package.json), copyright Daniel
+Rosado. A new dependency must have a GPLv3-compatible licence (MIT, ISC, BSD, Apache-2.0, OFL for
+fonts, LGPL/GPL v3; not GPLv2-only, not proprietary or "non-commercial"); check before adding it.
+The production build writes `licenses.txt` (the `yanota-licenses` plugin in
+[vite.config.ts](vite.config.ts)) with the licence of every third-party package in the bundle; a
+package without a licence file needs its text in [licenses/](licenses/), or the build fails.
+Settings → About links the source code, which is how the hosted app offers its source.
+
 ## Pinned-dependency gotchas
 
 `package.json` uses caret ranges and `package-lock.json` holds the exact versions. These packages

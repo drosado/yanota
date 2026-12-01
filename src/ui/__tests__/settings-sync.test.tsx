@@ -264,6 +264,16 @@ describe('Settings page', () => {
   });
 });
 
+describe('Settings → About', () => {
+  it('states the licence and links the source, the GPL text and the third-party licences', async () => {
+    renderAt('/settings');
+    expect(await screen.findByText(/GNU General Public License, version 3 or \(at your\s+option\) any later version/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Source code' })).toHaveAttribute('href', 'https://github.com/drosado/yanota');
+    expect(screen.getByRole('link', { name: 'GNU GPL v3' })).toHaveAttribute('href', 'https://github.com/drosado/yanota/blob/master/LICENSE');
+    expect(screen.getByRole('link', { name: 'Third-party licences' })).toHaveAttribute('href', '/licenses.txt');
+  });
+});
+
 describe('Dropbox OAuth callback page', () => {
   it('saves the tokens, connects and returns to settings', async () => {
     vi.mocked(finishDropboxAuth).mockResolvedValueOnce(TOKENS);

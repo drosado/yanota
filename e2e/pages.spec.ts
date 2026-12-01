@@ -73,3 +73,15 @@ test('under the production Content-Security-Policy, Dropbox sync, the editor and
   expect(await page.evaluate(() => (window as unknown as { cspViolations: string[] }).cspViolations)).toEqual([]);
   expect(refused).toEqual([]);
 });
+
+test('the build ships licenses.txt with every bundled package\'s licence, linked from Settings', async ({ page, request }) => {
+  await page.goto('./settings');
+  const href = await page.getByRole('link', { name: 'Third-party licences' }).getAttribute('href');
+  expect(href).toBe('/yanota/licenses.txt');
+  const res = await request.get(new URL(href!, page.url()).toString());
+  expect(res.status()).toBe(200);
+  const text = await res.text();
+  expect(text).toMatch(/^yanota — Copyright \(C\) 2026 Daniel Rosado\nLicensed under the GNU General Public License, version 3/);
+  for (const pkg of ['react ', 'dexie ', '@tiptap/core ', 'fflate ', 'bezier-js ']) expect(text).toContain(`\n${pkg}`);
+  expect(text).not.toContain('no licence file');
+});
