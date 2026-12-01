@@ -213,8 +213,10 @@ export class DropboxStorage implements RemoteStorage {
     } catch (e) {
       if (e instanceof DropboxApiError && e.status === 409) {
         if (e.body.includes('not_found')) return;
-        // The API spec does not name the parent_rev mismatch error; it is reported as a write conflict.
-        if (e.body.includes('conflict')) throw new ConflictError(path);
+        // The API spec does not name the parent_rev mismatch error, so with a revision any other 409
+        // counts as a conflict: the caller pulls and the remote version wins, instead of the error
+        // stopping the rest of the push.
+        if (expectedRev || e.body.includes('conflict')) throw new ConflictError(path);
       }
       throw e;
     }

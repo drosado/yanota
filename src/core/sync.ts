@@ -9,6 +9,7 @@
 import { ulid } from 'ulid';
 import { fromStored, getMeta, setMeta, toStored, type StoredObject, type YanotaDB } from './db';
 import { parseObject, serializeObject } from './markdown';
+import { isEmptyDaily } from './repo';
 import { AuthError, ConflictError, type RemoteStorage } from './storage/types';
 import type { YObject } from './types';
 
@@ -149,8 +150,8 @@ export class SyncEngine {
       await this.db.objects.update(local.id, { remoteRev: rev, dirty: 0 });
       return;
     }
-    if (local.type === 'daily' && local.body.trim() === '') {
-      // An empty daily note auto-created on this device: just adopt the remote one.
+    if (isEmptyDaily(local)) {
+      // An empty daily note on this device: just adopt the remote one.
       await this.db.objects.put(toStored(remoteObj, { remoteRev: rev, dirty: 0, path, version: local.version }));
       return;
     }

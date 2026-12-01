@@ -296,3 +296,15 @@ describe('DropboxStorage.remove with an expected revision', () => {
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ path: '/a.md' });
   });
 });
+
+describe('DropboxStorage.remove error mapping', () => {
+  it('with a revision, any 409 except not_found is a conflict (the mismatch error is not specified)', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(text('{"error_summary": "path_lookup/restricted_content/"}', 409)));
+    await expect(s().remove('a.md', 'r1')).rejects.toBeInstanceOf(ConflictError);
+  });
+
+  it('without a revision, other 409s stay API errors', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(text('{"error_summary": "path_lookup/restricted_content/"}', 409)));
+    await expect(s().remove('a.md')).rejects.toBeInstanceOf(DropboxApiError);
+  });
+});

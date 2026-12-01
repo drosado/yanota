@@ -7,6 +7,7 @@ import { dailyDate, formatDailyTitle, todayISO, virtualDaily } from '../core/rep
 import { dailyId, getType, type YObject } from '../core/types';
 import { ObjectChip, TagPill } from './common';
 import { Editor } from './Editor';
+import { createPendingSaves, PendingSavesContext, useCancelOnDelete } from './pendingSaves';
 import { PropertiesPanel } from './PropertiesPanel';
 
 export function ObjectPage() {
@@ -27,6 +28,7 @@ export function ObjectPage() {
 function ObjectView({ obj, saved }: { obj: YObject; saved: boolean }) {
   const t = getType(obj.type);
   const navigate = useNavigate();
+  const [pendingSaves] = useState(createPendingSaves);
 
   // Leaving a daily note that ended up empty deletes it.
   useEffect(() => {
@@ -40,34 +42,38 @@ function ObjectView({ obj, saved }: { obj: YObject; saved: boolean }) {
     const tagged = obj.type === 'tag' ? (await repo.taggedWith(obj.id)).length : 0;
     const extra = tagged ? ` It will be removed from ${tagged} object${tagged === 1 ? '' : 's'}.` : '';
     if (!confirm(`Delete ${t.label.toLowerCase()} “${obj.title}”?${extra}`)) return;
+    // A save landing after the delete would re-create a daily note.
+    pendingSaves.cancelAll();
     await repo.remove(obj.id);
     navigate(-1);
   };
 
   return (
-    <div className="page" style={{ '--type-color': t.color } as React.CSSProperties}>
-      <div className="page-head">
-        <Link to={`/type/${t.name}`} className="type-badge">
-          {t.icon} {t.label}
-        </Link>
-        {obj.type === 'daily' && typeof obj.props.date === 'string' && <DailyNav date={obj.props.date} />}
-        <span className="spacer" />
-        <Link className="link-btn" to={`/graph?focus=${obj.id}`}>
-          🕸️ Graph
-        </Link>
-        {saved && (
-          <button className="link-btn danger" onClick={remove}>
-            Delete
-          </button>
-        )}
+    <PendingSavesContext.Provider value={pendingSaves}>
+      <div className="page" style={{ '--type-color': t.color } as React.CSSProperties}>
+        <div className="page-head">
+          <Link to={`/type/${t.name}`} className="type-badge">
+            {t.icon} {t.label}
+          </Link>
+          {obj.type === 'daily' && typeof obj.props.date === 'string' && <DailyNav date={obj.props.date} />}
+          <span className="spacer" />
+          <Link className="link-btn" to={`/graph?focus=${obj.id}`}>
+            🕸️ Graph
+          </Link>
+          {saved && (
+            <button className="link-btn danger" onClick={remove}>
+              Delete
+            </button>
+          )}
+        </div>
+        <TitleInput obj={obj} />
+        <PropertiesPanel obj={obj} />
+        <Editor obj={obj} />
+        {obj.type === 'notebook' && <NotebookContents notebook={obj} />}
+        {obj.type === 'tag' && <TaggedObjects tag={obj} />}
+        <Backlinks id={obj.id} excludeTagged={obj.type === 'tag'} />
       </div>
-      <TitleInput obj={obj} />
-      <PropertiesPanel obj={obj} />
-      <Editor obj={obj} />
-      {obj.type === 'notebook' && <NotebookContents notebook={obj} />}
-      {obj.type === 'tag' && <TaggedObjects tag={obj} />}
-      <Backlinks id={obj.id} excludeTagged={obj.type === 'tag'} />
-    </div>
+    </PendingSavesContext.Provider>
   );
 }
 
@@ -91,6 +97,10 @@ function TitleInput({ obj }: { obj: YObject }) {
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => flush, []);
+  useCancelOnDelete(() => {
+    clearTimeout(timer.current);
+    pending.current = null;
+  });
 
   return (
     <input

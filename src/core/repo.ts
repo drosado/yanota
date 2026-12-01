@@ -59,10 +59,7 @@ export class Repo {
     return obj;
   }
 
-  /**
-   * Apply a patch. A daily note that does not exist yet is created by its first edit, so
-   * opening a day never creates an empty note.
-   */
+  /** Apply a patch. A daily note (`daily-YYYY-MM-DD`) that does not exist yet is created first. */
   async update(id: string, patch: ObjectPatch): Promise<YObject | undefined> {
     let result: StoredObject | undefined;
     await this.db.transaction('rw', this.db.objects, async () => {
@@ -90,10 +87,15 @@ export class Repo {
   }
 
   async remove(id: string): Promise<void> {
+    await this.removeIf(id, () => true);
+  }
+
+  /** Delete `id` if `cond` holds for its current row, checked in the same transaction. Returns whether it was deleted. */
+  private async removeIf(id: string, cond: (cur: StoredObject) => boolean): Promise<boolean> {
     // One transaction: e.g. a tag and its removal from every object happen together or not at all.
     const removed = await this.db.transaction('rw', this.db.objects, async () => {
       const cur = await this.db.objects.get(id);
-      if (!cur) return false;
+      if (!cur || !cond(cur)) return false;
       if (cur.type === 'tag') {
         // Deleting a tag removes it from everything that has it.
         for (const o of await this.taggedWith(id)) {
@@ -105,6 +107,7 @@ export class Repo {
       return true;
     });
     if (removed) this.changed();
+    return removed;
   }
 
   /** Objects that have the tag `tagId` in their tags field. */
@@ -136,10 +139,7 @@ export class Repo {
 
   /** Delete the daily note `id` if it has no content. Returns whether it was deleted. */
   async removeIfEmptyDaily(id: string): Promise<boolean> {
-    const cur = await this.get(id);
-    if (!cur || !isEmptyDaily(cur)) return false;
-    await this.remove(id);
-    return true;
+    return this.removeIf(id, (cur) => !cur.deleted && isEmptyDaily(cur));
   }
 
   /** Delete every daily note without content, except `except`. Returns how many were deleted. */
@@ -149,8 +149,9 @@ export class Repo {
       .equals('daily')
       .filter((o) => !o.deleted && o.id !== except && isEmptyDaily(o))
       .primaryKeys();
-    for (const id of empty) await this.remove(id);
-    return empty.length;
+    let n = 0;
+    for (const id of empty) if (await this.removeIfEmptyDaily(id)) n++;
+    return n;
   }
 
   /** The daily note for a date (YYYY-MM-DD), created on first access. */

@@ -93,6 +93,12 @@ describe('cleaning up empty daily notes', () => {
     expect(await repo.removeIfEmptyDaily('daily-2000-01-01')).toBe(false);
   });
 
+  it('an edit that lands while the cleanup runs is kept', async () => {
+    await repo.daily(D);
+    await Promise.all([repo.removeIfEmptyDaily(ID), repo.update(ID, { body: 'typed while leaving' })]);
+    expect((await repo.get(ID))?.body).toBe('typed while leaving');
+  });
+
   it('a synced empty daily note becomes a tombstone (remote delete pending)', async () => {
     await repo.daily(D);
     await db.objects.update(ID, { remoteRev: 'r1', dirty: 0 });
@@ -174,5 +180,40 @@ describe('conditional remote deletes', () => {
     expect(await a.db.objects.get(ID)).toMatchObject({ deleted: 0, body: 'typed during the delete' });
     await a.sync.sync();
     expect(remote.files.get(`daily/${D}.md`)!.content).toContain('typed during the delete');
+  });
+});
+
+describe('daily notes in sync conflicts', () => {
+  it('a renamed or tagged daily note with no text is not discarded for the remote one', async () => {
+    const remote = new MemoryStorage();
+    const a = device(remote);
+    const b = device(remote);
+    await a.repo.update(ID, { body: 'v1' });
+    await a.sync.sync();
+    await b.sync.sync();
+
+    await a.repo.update(ID, { body: '', title: 'Launch day' }); // renamed, text cleared
+    await b.repo.update(ID, { body: 'written on b' });
+    await b.sync.sync();
+    await a.sync.sync();
+
+    const all = await a.db.objects.toArray();
+    expect(all.find((o) => o.id === ID)).toMatchObject({ title: 'Launch day' });
+    expect(all.find((o) => o.title.includes('conflicted copy'))?.body).toBe('written on b\n');
+  });
+
+  it('a daily note that is really empty is replaced by the remote one, without a conflicted copy', async () => {
+    const remote = new MemoryStorage();
+    const a = device(remote);
+    const b = device(remote);
+    await a.repo.update(ID, { body: 'v1' });
+    await a.sync.sync();
+    await b.sync.sync();
+    await a.repo.update(ID, { body: '' });
+    await b.repo.update(ID, { body: 'written on b' });
+    await b.sync.sync();
+    await a.sync.sync();
+    expect(await a.db.objects.count()).toBe(1);
+    expect((await a.repo.get(ID))?.body).toBe('written on b\n');
   });
 });

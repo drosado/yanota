@@ -14,6 +14,7 @@ import { repo } from '../app';
 import { idFromHref, objectHref } from '../core/links';
 import { getType, type PropValue, type YObject } from '../core/types';
 import { ObjectPicker } from './ObjectPicker';
+import { useCancelOnDelete } from './pendingSaves';
 
 const QUICK_TYPES = ['task', 'person', 'meeting', 'project', 'note'];
 const SAVE_DELAY = 500;
@@ -65,6 +66,11 @@ export function Editor({ obj }: Props) {
       timer.current = null;
       save(editor);
     },
+  });
+
+  useCancelOnDelete(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
   });
 
   // Flush pending edits when leaving the page.

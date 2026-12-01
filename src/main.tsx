@@ -6,7 +6,7 @@ import { App } from './ui/App';
 import './ui/styles.css';
 
 syncManager.init();
-// Daily notes used to be created on open; remove the empty ones (except the one being opened).
+// Remove empty daily notes, except the one this page load opens.
 void repo.removeEmptyDailies(window.location.pathname.replace(/^\/o\//, ''));
 
 createRoot(document.getElementById('root')!).render(
