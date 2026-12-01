@@ -45,8 +45,7 @@ describe('tags field', () => {
     const user = userEvent.setup();
     renderAt(`/o/${n.id}`);
     await user.type(await screen.findByRole('textbox', { name: 'Add tag' }), '#WORK');
-    // Suggestions come from a tag query that resolves after render: wait for it before checking
-    // that no "Create tag" option is offered for the existing name.
+    // The tag list loads after render; until then the typed name looks new and "Create tag" is offered.
     await screen.findByRole('option', { name: '#work' });
     expect(screen.queryByText(/Create tag/)).toBeNull();
     await user.keyboard('{Enter}');
