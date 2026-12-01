@@ -45,6 +45,9 @@ describe('tags field', () => {
     const user = userEvent.setup();
     renderAt(`/o/${n.id}`);
     await user.type(await screen.findByRole('textbox', { name: 'Add tag' }), '#WORK');
+    // Suggestions come from a tag query that resolves after render: wait for it before checking
+    // that no "Create tag" option is offered for the existing name.
+    await screen.findByRole('option', { name: '#work' });
     expect(screen.queryByText(/Create tag/)).toBeNull();
     await user.keyboard('{Enter}');
     await waitFor(async () => expect(await tagsOf(n.id)).toEqual([work.id]));
@@ -75,7 +78,7 @@ describe('tags field', () => {
     const user = userEvent.setup();
     renderAt(`/o/${n.id}`);
     await user.click(await screen.findByRole('textbox', { name: 'Add tag' }));
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['#unused']);
+    await waitFor(() => expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['#unused']));
     await user.click(tagsField().getByTitle('Remove tag b'));
     await waitFor(async () => expect(await tagsOf(n.id)).toEqual([a.id, c.id]));
     await user.click(input());
