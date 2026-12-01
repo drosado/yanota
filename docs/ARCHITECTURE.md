@@ -137,6 +137,9 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
 - [x] Export: Settings → Backup downloads every object as Markdown in a .zip, at the same paths
       as in remote storage (`core/export.ts`)
 
+- [x] Task states (to do, next up, in progress, on hold, done; stored values of earlier versions
+      kept) with colours; Tasks page with List and Kanban Board tabs, filterable by tag
+
 **Next, in this order (agreed 2026-12-01)**
 1. ✅ CI: GitHub Actions running typecheck, unit/component and e2e tests on pull requests,
    required to pass before merging into `master`
@@ -161,8 +164,8 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
 - Google Calendar: push meetings to the calendar / two-way sync (after import, above)
 - Full-text search (MiniSearch over the local index)
 - `[[` / `@` inline mention autocomplete in the editor
-- Task views (by status / due / project), embedded object queries in pages
-- Filter lists by tag; merge duplicate tags
+- More task views (by due date / project), embedded object queries in pages
+- Filter the other object lists by tag (tasks have it); merge duplicate tags
 - Distinct generated colour per tag (today a new tag hashes its name onto 8 colours, so tags often share one)
 
 **Phase 3**

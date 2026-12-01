@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { repo } from '../app';
-import { getType, normalizeTagName, type FieldDef, type PropValue, type YObject } from '../core/types';
+import { choiceLabel, getType, normalizeTagName, type FieldDef, type PropValue, type YObject } from '../core/types';
 import { ObjectChip, TagPill, useObjects, useObjectsById } from './common';
 import { ObjectPicker } from './ObjectPicker';
 
@@ -25,17 +25,25 @@ export function PropertiesPanel({ obj }: { obj: YObject }) {
 function FieldEditor({ field, value, onChange }: { field: FieldDef; value: PropValue; onChange: (v: PropValue) => void }) {
   const str = typeof value === 'string' ? value : '';
   switch (field.kind) {
-    case 'select':
+    case 'select': {
+      const color = field.choices?.[str]?.color;
+      const options = field.options ?? [];
       return (
-        <select value={str} onChange={(e) => onChange(e.target.value || null)}>
-          <option value="">—</option>
-          {field.options?.map((o) => (
-            <option key={o} value={o}>
-              {o}
-            </option>
-          ))}
-        </select>
+        <span className="select-field">
+          {color && <span className="status-dot" style={{ background: color }} aria-hidden />}
+          <select value={str} onChange={(e) => onChange(e.target.value || null)} aria-label={field.label}>
+            <option value="">—</option>
+            {options.map((o) => (
+              <option key={o} value={o}>
+                {choiceLabel(field, o)}
+              </option>
+            ))}
+            {/* A value from a file that this field does not list stays visible and selectable. */}
+            {str && !options.includes(str) && <option value={str}>{str}</option>}
+          </select>
+        </span>
       );
+    }
     case 'date':
       return <input type="date" value={str} onChange={(e) => onChange(e.target.value || null)} />;
     case 'datetime':
