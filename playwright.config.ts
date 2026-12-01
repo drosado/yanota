@@ -33,7 +33,7 @@ export default defineConfig({
       // The production build under the GitHub Pages base path.
       name: 'pages',
       testMatch: 'pages.spec.ts',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 860 }, baseURL: 'http://localhost:4173/yanota/' },
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 860 }, baseURL: 'http://localhost:4174/yanota/' },
     },
   ],
   webServer: [
@@ -43,10 +43,11 @@ export default defineConfig({
       reuseExistingServer: !ci,
     },
     {
-      command: 'vite build --outDir dist-pages --emptyOutDir && vite preview --outDir dist-pages --host localhost --port 4173 --strictPort',
-      url: 'http://localhost:4173/yanota/',
+      command: 'vite build --outDir dist-pages --emptyOutDir && vite preview --outDir dist-pages --host localhost --port 4174 --strictPort',
+      url: 'http://localhost:4174/yanota/',
       env: { BASE_PATH: '/yanota/' },
-      reuseExistingServer: !ci,
+      // Not 4173 (vite preview's default) and never reused: it must be this build under /yanota/.
+      reuseExistingServer: false,
       timeout: 120_000,
     },
   ],

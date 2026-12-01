@@ -32,13 +32,13 @@ test('the app works under the /yanota/ base path', async ({ page }) => {
   // The Dropbox redirect URI shown in Settings includes the base.
   await page.goto('./settings');
   await page.getByText('How to get an app key').click();
-  await expect(page.getByText('http://localhost:4173/yanota/auth/dropbox')).toBeVisible();
+  await expect(page.getByText('http://localhost:4174/yanota/auth/dropbox')).toBeVisible();
 
   expect(failed).toEqual([]);
 });
 
 test('the build has a 404.html identical to index.html (GitHub Pages fallback for deep links)', () => {
-  const index = readFileSync('dist-pages/index.html', 'utf8');
-  expect(readFileSync('dist-pages/404.html', 'utf8')).toBe(index);
+  const index = readFileSync(new URL('../dist-pages/index.html', import.meta.url), 'utf8');
+  expect(readFileSync(new URL('../dist-pages/404.html', import.meta.url), 'utf8')).toBe(index);
   expect(index).toContain('src="/yanota/assets/');
 });

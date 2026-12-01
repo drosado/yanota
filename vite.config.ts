@@ -11,10 +11,12 @@ function spaFallback(): Plugin {
     name: 'yanota-spa-fallback',
     apply: 'build',
     configResolved(config) {
-      outDir = config.build.outDir;
+      outDir = resolve(config.root, config.build.outDir);
     },
-    closeBundle() {
-      copyFileSync(resolve(outDir, 'index.html'), resolve(outDir, '404.html'));
+    // writeBundle, not closeBundle: closeBundle also runs when the build fails.
+    writeBundle(options) {
+      const dir = options.dir ?? outDir;
+      copyFileSync(resolve(dir, 'index.html'), resolve(dir, '404.html'));
     },
   };
 }
