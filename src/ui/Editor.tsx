@@ -10,6 +10,7 @@ import Placeholder from '@tiptap/extension-placeholder';
 import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ulid } from 'ulid';
 import { repo } from '../app';
 import { idFromHref, objectHref } from '../core/links';
 import { getType, type PropValue, type YObject } from '../core/types';
@@ -99,8 +100,8 @@ export function Editor({ obj }: Props) {
     return editor.state.doc.textBetween(from, to, ' ').trim().replace(/\s+/g, ' ');
   };
 
-  const linkSelection = (target: YObject) => {
-    editor?.chain().focus().setLink({ href: objectHref(target.id) }).run();
+  const linkSelection = (id: string) => {
+    editor?.chain().focus().setLink({ href: objectHref(id) }).run();
   };
 
   const createFromSelection = async (type: string) => {
@@ -111,11 +112,15 @@ export function Editor({ obj }: Props) {
     if (type === 'meeting' && obj.type === 'daily' && typeof obj.props.date === 'string') {
       props.start = `${obj.props.date}T09:00`;
     }
+    // Link the selection before the (asynchronous) save, so the link goes on the text selected at
+    // the click even if the selection changes while the object is being created.
+    const id = ulid();
+    linkSelection(id);
     const created = await repo.create(type, text.slice(0, 200), {
+      id,
       props,
       body: `Created from [${obj.title.replace(/[[\]]/g, '') || 'Untitled'}](${objectHref(obj.id)}).\n`,
     });
-    linkSelection(created);
     setToast(created);
     setTimeout(() => setToast((t) => (t?.id === created.id ? null : t)), 4000);
   };
@@ -186,7 +191,7 @@ export function Editor({ obj }: Props) {
           }}
           onPick={(o) => {
             setLinking(null);
-            linkSelection(o);
+            linkSelection(o.id);
           }}
         />
       )}
