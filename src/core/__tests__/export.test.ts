@@ -38,6 +38,16 @@ describe('exportFiles', () => {
     ]);
     expect(Object.keys(files)).toEqual(['notes/Idea.md', 'notes/idea-B.md']);
   });
+
+  it('a suffixed path that is itself taken gets a counter, so no file is overwritten', () => {
+    const files = exportFiles([
+      row(obj('A', 'note', 'a'), { path: 'notes/Idea.md' }),
+      row(obj('C', 'note', 'c'), { path: 'notes/idea-B.md' }),
+      row(obj('B', 'note', 'b'), { path: 'notes/idea.md' }),
+    ]);
+    expect(Object.keys(files).sort()).toEqual(['notes/Idea.md', 'notes/idea-B-2.md', 'notes/idea-B.md']);
+    expect(parseObject(files['notes/idea-B-2.md'], 'notes/idea-B-2.md').id).toBe('B');
+  });
 });
 
 describe('exportZip', () => {

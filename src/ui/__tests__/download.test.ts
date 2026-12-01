@@ -2,9 +2,13 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { downloadFile } from '../download';
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
-it('downloadFile clicks a temporary download link and revokes the object URL', async () => {
+it('downloadFile clicks a temporary download link and revokes the object URL a minute later', () => {
+  vi.useFakeTimers();
   URL.createObjectURL ??= () => '';
   URL.revokeObjectURL ??= () => {};
   const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
@@ -19,6 +23,8 @@ it('downloadFile clicks a temporary download link and revokes the object URL', a
   expect((create.mock.calls[0][0] as Blob).type).toBe('application/zip');
   expect(click).toHaveBeenCalledTimes(1);
   expect(document.querySelector('a[download]')).toBeNull();
-  await new Promise((r) => setTimeout(r, 0));
+  vi.advanceTimersByTime(59_999);
+  expect(revoke).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
   expect(revoke).toHaveBeenCalledWith('blob:x');
 });

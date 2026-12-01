@@ -15,7 +15,7 @@ export function exportFiles(objects: StoredObject[]): Record<string, string> {
   for (const o of [...objects].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))) {
     if (o.deleted) continue;
     let path = o.path;
-    if (taken.has(path.toLowerCase())) path = path.replace(/(\.md)?$/i, `-${o.id}.md`);
+    for (let n = 1; taken.has(path.toLowerCase()); n++) path = o.path.replace(/(\.md)?$/i, `-${o.id}${n > 1 ? `-${n}` : ''}.md`);
     taken.add(path.toLowerCase());
     files[path] = serializeObject(fromStored(o));
   }

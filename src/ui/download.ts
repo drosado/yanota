@@ -7,6 +7,6 @@ export function downloadFile(name: string, data: Uint8Array, type: string) {
   document.body.append(a);
   a.click();
   a.remove();
-  // Revoke after the click has started the download.
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  // Safari and Firefox can read the blob after click() returns; revoking it right away can fail the download.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

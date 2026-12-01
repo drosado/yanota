@@ -119,9 +119,15 @@ export function Settings() {
 
 function Backup() {
   const count = useLiveQuery(() => db.objects.filter((o) => !o.deleted).count(), []);
+  const [error, setError] = useState<string | null>(null);
   const exportAll = async () => {
-    const files = exportFiles(await db.objects.toArray());
-    downloadFile(exportFileName(), exportZip(files), 'application/zip');
+    setError(null);
+    try {
+      const files = exportFiles(await db.objects.toArray());
+      downloadFile(exportFileName(), exportZip(files), 'application/zip');
+    } catch (e) {
+      setError(`Export failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
   };
   return (
     <section className="section">
@@ -135,6 +141,7 @@ function Backup() {
           Export as .zip
         </button>
       </div>
+      {error && <div className="error">{error}</div>}
     </section>
   );
 }

@@ -40,4 +40,20 @@ describe('Settings → Backup', () => {
     expect(Object.keys(files).sort()).toEqual(['daily/2026-12-01.md', `notes/${n.id}.md`]);
     expect(strFromU8(files[`notes/${n.id}.md`])).toContain('title: Plan');
   });
+
+  it('shows an error when the export fails, and clears it on the next attempt', async () => {
+    await repo.create('note', 'n');
+    vi.mocked(downloadFile).mockImplementationOnce(() => {
+      throw new Error('disk full');
+    });
+    const user = userEvent.setup();
+    renderAt('/settings');
+    const button = await screen.findByRole('button', { name: 'Export as .zip' });
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+    expect(await screen.findByText('Export failed: disk full')).toBeInTheDocument();
+    await user.click(button);
+    await waitFor(() => expect(screen.queryByText(/Export failed/)).toBeNull());
+    expect(downloadFile).toHaveBeenCalledTimes(2);
+  });
 });
