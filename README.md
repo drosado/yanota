@@ -28,6 +28,9 @@ npm run test:e2e       # end-to-end in headless Chromium (Playwright; starts the
 | Components | `src/ui/__tests__/` | Real app rendered in jsdom (Testing Library) on a fake IndexedDB: picker, fields, object page, editor commands, lists, calendar, settings, sync manager |
 | End-to-end | `e2e/` | Real browser: mouse selection → objects, formatting, graph, calendar, persistence, and **two devices syncing through a fake Dropbox** (`e2e/fake-dropbox.ts`) via the real HTTP adapter |
 
+CI (GitHub Actions) runs the type-check, unit/component tests, build and e2e tests on every pull
+request; both jobs must pass before a PR can merge into `master`.
+
 First e2e run: `npx playwright install chromium`. If Chromium fails with a missing `libnss3.so`, run
 `sudo npx playwright install-deps chromium`, or without root `./scripts/setup-e2e-libs.sh`.
 

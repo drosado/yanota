@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { editor, idFromUrl, selectText } from './helpers';
+import { createVia, editor, idFromUrl, selectText, stored } from './helpers';
 
 test('graph: empty state, then global and focused views of linked objects', async ({ page }) => {
   await page.goto('/graph');
@@ -62,11 +62,12 @@ test('calendar shows a meeting created from today’s note, and opens it', async
 
 test('data survives a reload (IndexedDB)', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: /New note/ }).click();
+  await createVia(page, page.getByRole('button', { name: /New note/ }));
   await page.locator('.title-input').fill('Persistent note');
   await editor(page).click();
   await page.keyboard.type('still here');
-  await page.waitForTimeout(800); // debounced saves
+  const id = idFromUrl(page);
+  await expect.poll(() => stored(page, id)).toEqual({ title: 'Persistent note', body: 'still here' });
   await page.reload();
   await expect(page.locator('.title-input')).toHaveValue('Persistent note');
   await expect(editor(page)).toHaveText('still here');

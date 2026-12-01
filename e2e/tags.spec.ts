@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { FakeDropbox } from './fake-dropbox';
-import { idFromUrl } from './helpers';
+import { createVia, idFromUrl } from './helpers';
 
 test('tag objects, browse by tag, rename and delete a tag — synced to Dropbox', async ({ browser }) => {
   const dropbox = new FakeDropbox();
@@ -11,7 +11,7 @@ test('tag objects, browse by tag, rename and delete a tag — synced to Dropbox'
 
   // A meeting, tagged with a brand-new tag.
   await page.goto('/type/meeting');
-  await page.getByRole('button', { name: /New meeting/ }).click();
+  await createVia(page, page.getByRole('button', { name: /New meeting/ }));
   await page.locator('.title-input').fill('Budget review');
   const meetingId = idFromUrl(page);
   await tagInput.fill('#Finance');
@@ -20,7 +20,7 @@ test('tag objects, browse by tag, rename and delete a tag — synced to Dropbox'
 
   // A person, tagged with the same tag picked from the suggestions (navigating in-app, like a user).
   await page.getByRole('navigation').getByRole('link', { name: /People/ }).click();
-  await page.getByRole('button', { name: /New person/ }).click();
+  await createVia(page, page.getByRole('button', { name: /New person/ }));
   await page.locator('.title-input').fill('Anna');
   await tagInput.click();
   await tagInput.pressSequentially('fin');

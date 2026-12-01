@@ -185,6 +185,34 @@ describe('editor', () => {
     expect(await screen.findByText(/Created task “call the bank”/)).toBeInTheDocument();
   });
 
+  it('selection → object links the text selected at the click, even if the selection changes during the save (regression)', async () => {
+    const n = await repo.create('note', 'n', { body: 'Call Anna about Apollo' });
+    let release!: () => void;
+    const create = repo.create.bind(repo);
+    vi.spyOn(repo, 'create').mockImplementationOnce(async (...args) => {
+      await new Promise<void>((r) => (release = r));
+      return create(...args);
+    });
+    const user = userEvent.setup();
+    renderAt(`/o/${n.id}`);
+    const ed = await editor();
+    act(() => {
+      ed.commands.focus();
+      ed.commands.setTextSelection({ from: 6, to: 10 }); // "Anna"
+    });
+    await user.click(await screen.findByRole('button', { name: /Person/ }));
+    act(() => {
+      ed.commands.setTextSelection(19); // user clicks into "Apollo" while the person is being saved
+    });
+    release();
+    const person = await waitFor(async () => {
+      const p = await db.objects.where('type').equals('person').first();
+      expect(p).toBeDefined();
+      return p!;
+    });
+    await waitFor(async () => expect((await repo.get(n.id))!.body).toBe(`Call [Anna](yanota:${person.id}) about Apollo`), { timeout: 2000 });
+  });
+
   it('selection → Meeting in a daily note defaults to 09:00 that day', async () => {
     const d = await repo.daily('2026-05-04');
     await repo.update(d.id, { body: 'Lunch with Sam' });

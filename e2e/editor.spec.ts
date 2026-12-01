@@ -67,8 +67,7 @@ test('Link… connects the selection to an existing object', async ({ page }) =>
   await page.locator('.picker li', { hasText: 'Project Apollo' }).first().click();
   await expect(editor(page).locator(`a[href="yanota:${projectId}"]`)).toHaveText('apollo');
 
-  // Unlink from the bubble menu (collapse the selection first: dragging inside a selection moves text).
-  await page.keyboard.press('End');
+  // Unlink from the bubble menu.
   await selectText(page, 'apollo');
   await expect(page).toHaveURL(/daily-/); // selecting link text must not follow the link
   await page.locator('.bubble').getByRole('button', { name: 'Unlink' }).click();

@@ -135,7 +135,7 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
       marks only days whose note has content
 
 **Next, in this order (agreed 2026-12-01)**
-1. CI: GitHub Actions running typecheck, unit/component and e2e tests on pull requests,
+1. ✅ CI: GitHub Actions running typecheck, unit/component and e2e tests on pull requests,
    required to pass before merging into `master`
 2. Hosting on GitHub Pages, then a Dropbox security review and one-click connect: a
    built-in yanota app key (a PKCE public client, so the key is not a secret) so users never
@@ -144,6 +144,10 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
 4. Google sign-in, then a Google Drive adapter (`drive.file` scope: only files yanota
    creates), then Google Calendar: import events as meeting objects (read-only access),
    attendees matched to people by email
+5. Desktop app release: Tauri wrapper with installers for Windows, macOS and Linux, built
+   and published by a CI release workflow (code signing, auto-update)
+6. Mobile app release: Tauri mobile builds for Android and iOS, distributed through the app
+   stores
 
 **Phase 2**
 - Google Calendar: push meetings to the calendar / two-way sync (after import, above)
@@ -155,5 +159,4 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
 **Phase 3**
 - User-defined object types (schemas stored as data, schema editor UI)
 - Additional storage adapters: S3, local folder (Tauri); export
-- Tauri desktop + mobile wrapper
 - Attachments / images (stored next to objects in the remote)
