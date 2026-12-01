@@ -91,7 +91,8 @@ The repository is public (`drosado/yanota`), and there is no CI or pre-commit ho
      botIds:[$b], union:true}){ pullRequest { reviewRequests(first:10){ nodes { requestedReviewer {
      __typename ... on Bot { login } } } } } } }' -f pr="<PR_…>" -f b="<BOT_…>"
    ```
-   The PR's own node id (`PR_…`) comes from `gh pr view <number> --json id`. If neither route
+   The PR's own node id (`PR_…`) comes from `gh pr view <number> --json id`; confirm
+   `copilot-pull-request-reviewer` appears in the mutation's returned `reviewRequests`. If neither route
    works, ask the user to request Copilot from the PR page on GitHub (Reviewers → Copilot); if
    they say Copilot review is not available on the account, say so and skip to step 11 rather
    than polling.
