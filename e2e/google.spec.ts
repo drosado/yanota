@@ -1,15 +1,21 @@
 import { expect, test } from '@playwright/test';
+import { FakeDropbox } from './fake-dropbox';
 import { FakeGoogle } from './fake-google';
 
 test('connect a personal and a work Google account through the sign-in window, list calendars, disconnect', async ({ page, context }) => {
   const google = new FakeGoogle();
   await google.attach(context);
+  await new FakeDropbox().attach(context);
   await page.goto('/settings');
 
   google.choose = ['me@gmail.com', 'me@work.example'];
-  const popup = page.waitForEvent('popup');
+  const popupEvent = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'Connect a Google account' }).click();
-  await (await popup).waitForEvent('close'); // the callback page closes itself
+  const popup = await popupEvent;
+  const popupSync: string[] = [];
+  popup.on('request', (r) => r.url().includes('dropboxapi.com') && popupSync.push(r.url()));
+  await popup.waitForEvent('close'); // the callback page closes itself
+  expect(popupSync).toEqual([]); // the sign-in window does not sync: it closes at once
   const personal = page.getByRole('listitem', { name: 'me@gmail.com' });
   await expect(personal.getByText('Connected')).toBeVisible();
   expect(google.signIns[0]).toMatchObject({ response_type: 'token', prompt: 'select_account', redirect_uri: 'http://localhost:5173/auth/google' });

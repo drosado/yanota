@@ -96,6 +96,10 @@ export const googleAccounts = {
   },
 };
 
+window.addEventListener('storage', (e) => {
+  if (e.key === ACCOUNTS || e.key === null) googleAccounts.reload();
+});
+
 export function useGoogleAccounts(): GoogleAccount[] {
   return useSyncExternalStore(googleAccounts.subscribe, googleAccounts.list);
 }
@@ -121,6 +125,7 @@ export async function connectGoogle(opts: { loginHint?: string; signal?: AbortSi
         // Replies to other sign-in attempts (another tab) carry another state.
         if (new URLSearchParams(f.replace(/^#/, '')).get('state') === state) resolve(f);
       };
+      if (opts.signal?.aborted) reject(new Error('Sign-in cancelled'));
       opts.signal?.addEventListener('abort', () => reject(new Error('Sign-in cancelled')));
     });
     const popup = window.open(googleAuthUrl({ clientId, redirectUri: googleRedirectUri(), state, loginHint: opts.loginHint }), 'yanota-google', 'popup,width=480,height=640');

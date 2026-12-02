@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { GoogleCalendar } from '../core/google';
 import { GoogleApi } from '../core/google';
 import { AuthError } from '../core/storage/types';
@@ -28,7 +28,10 @@ export function GoogleSettings() {
     abort.current = new AbortController();
     setPending(loginHint ?? '');
     try {
-      await connectGoogle({ loginHint, signal: abort.current.signal });
+      const { email } = await connectGoogle({ loginHint, signal: abort.current.signal });
+      if (loginHint && email.toLowerCase() !== loginHint.toLowerCase()) {
+        setError(`Signed in as ${email}, so ${loginHint} still needs reconnecting.`);
+      }
     } catch (e) {
       if (!abort.current.signal.aborted) setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -78,12 +81,22 @@ function AccountRow({ account, busy, onReconnect }: { account: GoogleAccount; bu
   const [calendars, setCalendars] = useState<GoogleCalendar[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const expired = isExpired(account);
+  const [, rerender] = useState(0);
+  useEffect(() => {
+    if (expired) return;
+    const t = setTimeout(() => rerender((n) => n + 1), account.expiresAt - 60_000 - Date.now());
+    return () => clearTimeout(t);
+  }, [account.expiresAt, expired]);
   const showCalendars = async () => {
     setError(null);
     try {
       setCalendars(await new GoogleApi(account.accessToken).calendars());
     } catch (e) {
-      if (e instanceof AuthError) googleAccounts.put({ ...account, expiresAt: 0 });
+      if (e instanceof AuthError) {
+        // The account may have been disconnected or reconnected while the request was in flight.
+        const current = googleAccounts.get(account.email);
+        if (current?.accessToken === account.accessToken) googleAccounts.put({ ...current, expiresAt: 0 });
+      }
       else setError(e instanceof Error ? e.message : String(e));
     }
   };

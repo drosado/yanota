@@ -64,7 +64,7 @@ export class GoogleApi {
   constructor(private token: string) {}
 
   private async call<T>(url: string, init: RequestInit = {}): Promise<T> {
-    const res = await fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${this.token}` } });
+    const res = await fetch(url, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), Authorization: `Bearer ${this.token}` } });
     if (res.status === 401) throw new AuthError('Google access expired; reconnect the account');
     if (!res.ok) throw new Error(`Google API ${res.status}: ${await res.text()}`);
     return res.status === 204 ? (undefined as T) : ((await res.json()) as T);

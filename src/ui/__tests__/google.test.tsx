@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GOOGLE_SCOPES } from '../../core/google';
@@ -102,6 +102,22 @@ describe('Google accounts', () => {
     expect(googleAccounts.list()).toEqual([]);
   });
 
+  it('an already-aborted signal rejects without waiting for the sign-in window', async () => {
+    vi.spyOn(window, 'open').mockReturnValue({} as Window);
+    const abort = new AbortController();
+    abort.abort();
+    await expect(connectGoogle({ signal: abort.signal })).rejects.toThrow(/cancelled/);
+  });
+
+  it('another tab changing the accounts is picked up, so a later save keeps them', () => {
+    googleAccounts.put({ email: 'a@x.example', accessToken: 't', expiresAt: 5 });
+    const other = [{ email: 'a@x.example', accessToken: 't', expiresAt: 5 }, { email: 'b@x.example', accessToken: 'u', expiresAt: 5 }];
+    localStorage.setItem('yanota.google.accounts', JSON.stringify(other));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'yanota.google.accounts' }));
+    googleAccounts.put({ email: 'c@x.example', accessToken: 'v', expiresAt: 5 });
+    expect(googleAccounts.list().map((a) => a.email)).toEqual(['a@x.example', 'b@x.example', 'c@x.example']);
+  });
+
   it('disconnecting forgets the account and revokes a still-valid token; an expired one is just forgotten', async () => {
     const revoked = fakeGoogleApi();
     googleAccounts.put({ email: 'a@x.example', accessToken: 'valid', expiresAt: Date.now() + HOUR });
@@ -165,5 +181,46 @@ describe('Settings → Google accounts', () => {
     const revoked = screen.getByRole('listitem', { name: 'revoked@x.example' });
     await user.click(within(revoked).getByRole('button', { name: 'Show calendars' }));
     await waitFor(() => expect(within(screen.getByRole('listitem', { name: 'revoked@x.example' })).getByText('Needs reconnect')).toBeInTheDocument());
+  });
+
+  it('a token rejected after the account was reconnected leaves the new token in place', async () => {
+    let reject401!: () => void;
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((r) => (reject401 = () => r(new Response('{}', { status: 401 }))))));
+    googleAccounts.put({ email: 'gone@x.example', accessToken: 'tok-gone', expiresAt: Date.now() + HOUR });
+    const user = userEvent.setup();
+    renderAt('/settings');
+    const row = await screen.findByRole('listitem', { name: 'gone@x.example' });
+    await user.click(within(row).getByRole('button', { name: 'Show calendars' }));
+    googleAccounts.put({ email: 'gone@x.example', accessToken: 'tok-new', expiresAt: Date.now() + HOUR }); // reconnected meanwhile
+    reject401();
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(googleAccounts.get('gone@x.example')).toMatchObject({ accessToken: 'tok-new' });
+    expect(isExpired(googleAccounts.get('gone@x.example')!)).toBe(false);
+  });
+
+  it('an account turns to Needs reconnect when its token expires, without other updates', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      googleAccounts.put({ email: 'soon@x.example', accessToken: 't', expiresAt: Date.now() + 61_000 + 500 });
+      renderAt('/settings');
+      await vi.waitFor(() => expect(screen.getByRole('listitem', { name: 'soon@x.example' })).toHaveTextContent('Connected'));
+      await act(async () => void vi.advanceTimersByTime(2_000));
+      expect(screen.getByRole('listitem', { name: 'soon@x.example' })).toHaveTextContent('Needs reconnect');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reconnecting as a different account keeps both and says the first one still needs reconnecting', async () => {
+    fakeGoogleApi();
+    googleAccounts.put({ email: 'work@x.example', accessToken: 'old', expiresAt: 0 });
+    fakeSignInWindow('me@gmail.com'); // the user picks another account in Google's window
+    const user = userEvent.setup();
+    renderAt('/settings');
+    await user.click(within(await screen.findByRole('listitem', { name: 'work@x.example' })).getByRole('button', { name: 'Reconnect' }));
+    expect(await screen.findByText('Signed in as me@gmail.com, so work@x.example still needs reconnecting.')).toBeInTheDocument();
+    expect(within(screen.getByRole('listitem', { name: 'work@x.example' })).getByText('Needs reconnect')).toBeInTheDocument();
+    expect(within(screen.getByRole('listitem', { name: 'me@gmail.com' })).getByText('Connected')).toBeInTheDocument();
   });
 });

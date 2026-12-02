@@ -95,8 +95,8 @@ describe('calendar', () => {
     await repo.update(`daily-${month}-03`, { body: 'wrote something' });
     await repo.daily(`${month}-04`); // exists but empty: not highlighted
     renderAt('/calendar');
-    const cell = async (iso: string) =>
-      within((await screen.findAllByRole('link')).find((a) => a.getAttribute('href') === `/o/daily-${iso}`)!.parentElement!);
+    // By cell, not by link: on the matching day the sidebar's Today link has the same address.
+    const cell = async (iso: string) => within(await waitFor(() => document.querySelector<HTMLElement>(`.calendar [data-date="${iso}"]`)!));
     const d15 = await cell(`${month}-15`);
     await d15.findByText(/Standup/);
     expect(d15.getAllByRole('link').map((a) => a.textContent)).toEqual(['15', '🤝 09:30 Standup', '✅ Ship it', '✅ Done thing']);
