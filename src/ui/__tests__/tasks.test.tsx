@@ -4,26 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { repo } from '../../app';
 import { TAG_COLORS } from '../../core/types';
-import { renderAt, resetDb } from './helpers';
+import { dataTransfer, renderAt, resetDb } from './helpers';
 
 beforeEach(resetDb);
 const location = () => screen.getByTestId('location').textContent;
 const statusOf = async (id: string) => (await repo.get(id))?.props.status;
 const column = (name: string) => within(screen.getByRole('region', { name }));
-
-/** A DataTransfer stand-in: jsdom has none. */
-function dataTransfer() {
-  const data = new Map<string, string>();
-  return {
-    setData: (k: string, v: string) => void data.set(k, v),
-    getData: (k: string) => data.get(k) ?? '',
-    get types() {
-      return [...data.keys()];
-    },
-    dropEffect: 'none',
-    effectAllowed: 'all',
-  };
-}
 
 describe('task views', () => {
   it('List is the default; the Board tab is kept in the URL', async () => {

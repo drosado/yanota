@@ -58,3 +58,21 @@ test('tag filter changes do not add history entries: Back leaves the Tasks page'
   await page.goBack();
   await expect(page).toHaveURL(/\/calendar$/);
 });
+
+test('calendar: drag a task to another day to change its due date; the change is saved', async ({ page }) => {
+  const now = new Date();
+  const iso = (d: number) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  await page.goto('/');
+  await newTask(page, 'Renew passport');
+  await page.locator('.prop', { hasText: 'Due' }).locator('input[type="date"]').fill(iso(9));
+  await page.getByRole('navigation').getByRole('link', { name: /Calendar/ }).click();
+  const task = page.locator(`[data-date="${iso(9)}"]`).getByRole('link', { name: /Renew passport/ });
+  await expect(task).toBeVisible();
+  // A real mouse drag (HTML5 drag and drop).
+  await task.dragTo(page.locator(`[data-date="${iso(23)}"]`));
+  await expect(page.locator(`[data-date="${iso(23)}"]`).getByRole('link', { name: /Renew passport/ })).toBeVisible();
+  await expect(page.locator(`[data-date="${iso(9)}"]`)).not.toContainText('Renew passport');
+  // Saved: the task page shows the new date after navigating there.
+  await page.locator(`[data-date="${iso(23)}"]`).getByRole('link', { name: /Renew passport/ }).click();
+  await expect(page.locator('.prop', { hasText: 'Due' }).locator('input[type="date"]')).toHaveValue(iso(23));
+});

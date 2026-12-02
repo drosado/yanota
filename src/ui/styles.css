@@ -227,6 +227,7 @@ code { font-size: 0.9em; background: var(--hover); padding: 1px 4px; border-radi
   background: color-mix(in srgb, var(--type-color) 14%, transparent); border-left: 2px solid var(--type-color);
 }
 .cal-item.done { text-decoration: line-through; opacity: 0.6; }
+.cal-day.drop-target { outline: 2px dashed var(--accent); outline-offset: -2px; }
 
 /* graph */
 .graph-page { max-width: none; height: 100vh; display: flex; flex-direction: column; padding-bottom: 20px; }
