@@ -4,7 +4,7 @@ import { repo } from '../app';
 import type { StoredObject } from '../core/db';
 import { todayISO } from '../core/repo';
 import { getType, tagColor, TASK_STATUSES, taskStatus } from '../core/types';
-import { formatDateTime, ObjectChip, StatusBadge, TagList, useObjects, useObjectsById } from './common';
+import { formatDateTime, ObjectChip, StatusBadge, TagList, useObjects, useObjectsById, TASK_DRAG_TYPE } from './common';
 import { groupTasks, type TaskGroup } from './taskGroups';
 
 export function TypeList() {
@@ -178,7 +178,7 @@ function KanbanBoard({ groups, refs }: { groups: TaskGroup[]; refs: Map<string, 
             aria-label={g.label}
             data-status={g.value}
             onDragOver={(e) => {
-              if (!droppable || !e.dataTransfer.types.includes('application/x-yanota-task')) return;
+              if (!droppable || !e.dataTransfer.types.includes(TASK_DRAG_TYPE)) return;
               e.preventDefault();
               e.dataTransfer.dropEffect = 'move';
               setOver(g.value);
@@ -188,7 +188,7 @@ function KanbanBoard({ groups, refs }: { groups: TaskGroup[]; refs: Map<string, 
             }}
             onDrop={(e) => {
               setOver(null);
-              const id = e.dataTransfer.getData('application/x-yanota-task');
+              const id = e.dataTransfer.getData(TASK_DRAG_TYPE);
               if (!droppable || !id) return;
               e.preventDefault();
               const task = g.tasks.find((t) => t.id === id);
@@ -206,7 +206,7 @@ function KanbanBoard({ groups, refs }: { groups: TaskGroup[]; refs: Map<string, 
                   className="kanban-card"
                   draggable
                   onDragStart={(e) => {
-                    e.dataTransfer.setData('application/x-yanota-task', t.id);
+                    e.dataTransfer.setData(TASK_DRAG_TYPE, t.id);
                     e.dataTransfer.effectAllowed = 'move';
                   }}
                 >

@@ -23,3 +23,17 @@ export function renderAt(path: string, ui: ReactNode = <App />) {
     </MemoryRouter>,
   );
 }
+
+/** A DataTransfer stand-in for drag-and-drop events: jsdom has none. */
+export function dataTransfer() {
+  const data = new Map<string, string>();
+  return {
+    setData: (k: string, v: string) => void data.set(k, v),
+    getData: (k: string) => data.get(k) ?? '',
+    get types() {
+      return [...data.keys()];
+    },
+    dropEffect: 'none',
+    effectAllowed: 'all',
+  };
+}

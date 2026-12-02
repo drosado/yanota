@@ -166,7 +166,7 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
 - Full-text search (MiniSearch over the local index)
 - `[[` / `@` inline mention autocomplete in the editor
 - More task views (by due date / project), embedded object queries in pages
-- Calendar: drag a task to another day to change its due date (and possibly meetings' start)
+- Calendar: ✅ drag a task to another day (or Shift + arrow keys) to change its due date; maybe meetings' start later
 - Logo: ✅ browser favicon and sidebar logo (minimalist) and home-screen icon (apple); the desktop
   and mobile app icons come from `assets/logo/yanota-logo-apple-blue.png` with those releases
 - Filter the other object lists by tag (tasks have it); merge duplicate tags

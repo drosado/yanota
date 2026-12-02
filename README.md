@@ -65,6 +65,7 @@ per browser under Settings → Advanced.
   and a **Board** (Kanban: drag a card to another column, or use its status menu), both filterable
   by tag (a task must have all selected tags).
 - **Calendar**: daily notes, meetings (start), task/project deadlines; click a day to open its daily note.
+  Drag a task to another day (or press Shift + arrow keys on it) to change its due date.
 - **Graph**: all linked objects, or the neighbourhood of one object (🕸️ Graph button on any page).
 - **Appearance**: ⚙ Settings → Appearance: theme (System / Light / Dark), palette (Default, Sepia,
   Nord), interface and editor fonts (system fonts, or bundled Inter, Source Serif 4, Atkinson

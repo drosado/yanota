@@ -4,6 +4,9 @@ import { db } from '../app';
 import type { StoredObject } from '../core/db';
 import { getType, tagColor, type YObject } from '../core/types';
 
+/** Drag-and-drop data type carrying a task id (Kanban board, calendar). */
+export const TASK_DRAG_TYPE = 'application/x-yanota-task';
+
 export function ObjectChip({ obj, onRemove }: { obj: Pick<YObject, 'id' | 'type' | 'title'>; onRemove?: () => void }) {
   const t = getType(obj.type);
   return (
