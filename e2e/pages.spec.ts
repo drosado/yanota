@@ -103,3 +103,16 @@ test('a bundled font loads in the production build, under the Content-Security-P
   expect(fontRequests).toEqual(['200']);
   expect(await page.evaluate(() => (window as unknown as { cspViolations: string[] }).cspViolations)).toEqual([]);
 });
+
+test('the favicons and the home-screen icon load under the /yanota/ base path', async ({ page, request }) => {
+  await page.goto('./');
+  const icons = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll((links) => links.map((l) => (l as HTMLLinkElement).href));
+  expect(icons.map((u) => new URL(u).pathname)).toEqual(['/yanota/favicon-32.png', '/yanota/favicon-16.png', '/yanota/apple-touch-icon.png']);
+  for (const url of icons) {
+    const r = await request.get(url);
+    expect(r.status(), url).toBe(200);
+    expect(r.headers()['content-type']).toBe('image/png');
+  }
+  const brandLogo = page.getByRole('navigation').locator('.brand img');
+  await expect.poll(() => brandLogo.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(64);
+});

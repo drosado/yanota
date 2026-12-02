@@ -172,6 +172,10 @@ wins and the remote version is kept as a "(conflicted copy …)" object; nothing
   both modes for WCAG AA contrast, so a new or changed colour must pass it. The one exception to
   "colours only as variables" is the palette swatches in Settings (they show inactive palettes);
   the same test checks they match their palette.
+- The logo's 1024 px sources are in [assets/logo/](assets/logo/). The favicons
+  (`public/favicon-*.png`) and the sidebar logo (`src/ui/logo.png`) come from the minimalist one,
+  cropped to the tile; `public/apple-touch-icon.png` comes from the apple one, made opaque with the
+  tile colour because iOS shows transparency as black.
 - Logic worth unit-testing is kept out of components as plain functions (e.g. `buildGraph` in
   [src/ui/graphData.ts](src/ui/graphData.ts), `syncLabel` in
   [src/ui/Sidebar.tsx](src/ui/Sidebar.tsx)). Routes are declared in
