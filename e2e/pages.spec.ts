@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { FakeDropbox } from './fake-dropbox';
+import { FakeGoogle } from './fake-google';
 import { editor, selectText } from './helpers';
 
 test('the app works under the /yanota/ base path', async ({ page }) => {
@@ -115,4 +116,22 @@ test('the favicons and the home-screen icon load under the /yanota/ base path', 
   }
   const brandLogo = page.getByRole('navigation').locator('.brand img');
   await expect.poll(() => brandLogo.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(64);
+});
+
+test('Google sign-in works under the /yanota/ base path and the Content-Security-Policy', async ({ page, context }) => {
+  const google = new FakeGoogle();
+  await google.attach(context);
+  google.choose = ['me@gmail.com'];
+  await page.addInitScript(() => {
+    (window as unknown as { cspViolations: string[] }).cspViolations = [];
+    document.addEventListener('securitypolicyviolation', (e) => (window as unknown as { cspViolations: string[] }).cspViolations.push(`${e.violatedDirective} ${e.blockedURI}`));
+  });
+  await page.goto('./settings');
+  await page.getByRole('button', { name: 'Connect a Google account' }).click();
+  const account = page.getByRole('listitem', { name: 'me@gmail.com' });
+  await expect(account.getByText('Connected')).toBeVisible();
+  expect(google.signIns[0].redirect_uri).toBe('http://localhost:4174/yanota/auth/google');
+  await account.getByRole('button', { name: 'Show calendars' }).click();
+  await expect(account.getByRole('list', { name: 'Calendars of me@gmail.com' })).toContainText('Family');
+  expect(await page.evaluate(() => (window as unknown as { cspViolations: string[] }).cspViolations)).toEqual([]);
 });

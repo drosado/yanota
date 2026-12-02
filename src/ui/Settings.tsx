@@ -16,6 +16,7 @@ import { exportFileName, exportFiles, exportZip } from '../core/export';
 import { startDropboxAuth } from '../core/storage/dropbox';
 import { Appearance } from './Appearance';
 import { downloadFile } from './download';
+import { GoogleSettings } from './GoogleSettings';
 
 export function Settings() {
   const status = useSyncStatus();
@@ -112,6 +113,8 @@ export function Settings() {
 
         <AdvancedDropbox />
       </section>
+
+      <GoogleSettings />
 
       <About />
     </div>
