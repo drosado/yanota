@@ -324,3 +324,6 @@ code { font-size: 0.9em; background: var(--hover); padding: 1px 4px; border-radi
 .sync-toggle { margin-bottom: 8px; }
 .sync-toggle label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .sync-toggle p { margin: 2px 0 0 24px; }
+
+.google-accounts { list-style: none; padding: 0; margin: 8px 0; }
+.google-account { align-items: center; margin: 4px 0; }

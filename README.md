@@ -74,6 +74,9 @@ per browser under Settings → Advanced.
 - **Backup**: ⚙ Settings → *Export as .zip* downloads every object as a Markdown file, in the same
   folders as in Dropbox. Until Dropbox is connected, your notes exist only in this browser, so
   export now and then.
+- **Google accounts**: ⚙ Settings → *Google accounts* connects one or more Google accounts (for
+  example personal and work) for their calendars. Google gives a browser app access for about an
+  hour at a time, so an account then needs *Reconnect*. Pushing meetings to Google Calendar is next.
 
 ## License
 

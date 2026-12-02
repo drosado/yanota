@@ -152,9 +152,13 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
    no longer deletes local notes; untrusted front-matter keys are ignored
 3. ✅ Preferences: themes, colour palettes, fonts, size, width; per device, with optional sync of
    theme, palette and fonts through `.yanota/preferences.md` in storage
-4. Google sign-in, then a Google Drive adapter (`drive.file` scope: only files yanota
-   creates), then Google Calendar: import events as meeting objects (read-only access),
-   attendees matched to people by email
+4. Google Calendar, browser-only (no token server: Google gives a browser app ~1 h access
+   tokens, renewed with one click):
+   - ✅ Google accounts: connect several (e.g. personal and work) in Settings; sign-in in a
+     popup, no Google script loaded
+   - meetings pushed to Google Calendar (yanota → Google), the calendar chosen by the
+     meeting's tag (e.g. `#work` → the work account's calendar)
+   - Google Drive storage waits for the desktop app, which can keep a permanent sign-in
 5. Add a logo to the application, visible on the browser, github, desktop, mobile deployment.
 6. Desktop app release: Tauri wrapper with installers for Windows, macOS and Linux, built
    and published by a CI release workflow (code signing, auto-update)
@@ -162,7 +166,7 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
    stores
 
 **Phase 2**
-- Google Calendar: push meetings to the calendar / two-way sync (after import, above)
+- Google Calendar: two-way sync, or importing events (after pushing, above)
 - Full-text search (MiniSearch over the local index)
 - `[[` / `@` inline mention autocomplete in the editor
 - More task views (by due date / project), embedded object queries in pages
