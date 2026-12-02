@@ -74,6 +74,15 @@ describe('calendar: changing a task’s due date', () => {
     await waitFor(() => expect(document.activeElement).toHaveTextContent('Review'));
   });
 
+  it('Shift + arrow presses that arrive before the re-render all count', async () => {
+    const t = await repo.create('task', 'Rapid', { props: { due: thisMonth(10) } });
+    renderAt('/calendar');
+    const item = await screen.findByRole('link', { name: /Rapid/ });
+    fireEvent.keyDown(item, { key: 'ArrowRight', shiftKey: true });
+    fireEvent.keyDown(item, { key: 'ArrowRight', shiftKey: true });
+    await waitFor(async () => expect(await dueOf(t.id)).toBe(thisMonth(12)));
+  });
+
   it('moving past the visible weeks shows the next month, with the task still focused', async () => {
     const last = todayISO(endOfWeek(endOfMonth(new Date()), { weekStartsOn: 1 }));
     const t = await repo.create('task', 'Later', { props: { due: last } });

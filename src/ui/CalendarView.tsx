@@ -70,7 +70,9 @@ export function CalendarView() {
     const days = KEY_DAYS[e.key];
     if (!e.shiftKey || !days || typeof task.props.due !== 'string') return;
     e.preventDefault();
-    const due = shiftDate(task.props.due.slice(0, 10), days);
+    // A repeated key press can arrive before the previous move has re-rendered `task`.
+    const base = focusTask?.id === task.id ? focusTask.due : task.props.due.slice(0, 10);
+    const due = shiftDate(base, days);
     if (due < from || due > to) setMonth(startOfMonth(new Date(`${due}T12:00:00`)));
     setFocusTask({ id: task.id, due });
     void setDue(task.id, due);
