@@ -3,6 +3,7 @@ import { repo, useSyncStatus, type AppSyncStatus } from '../app';
 import { todayISO } from '../core/repo';
 import { BUILTIN_TYPES, dailyId } from '../core/types';
 import { useObjects } from './common';
+import logo from './logo.png';
 
 export function Sidebar({ onSearch }: { onSearch: () => void }) {
   const notebooks = useObjects(['notebook']);
@@ -16,7 +17,10 @@ export function Sidebar({ onSearch }: { onSearch: () => void }) {
 
   return (
     <nav className="sidebar">
-      <div className="brand">yanota</div>
+      <div className="brand">
+        <img src={logo} alt="" width={24} height={24} />
+        yanota
+      </div>
       <button className="search-btn" onClick={onSearch}>
         🔍 Search <kbd>Ctrl K</kbd>
       </button>

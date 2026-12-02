@@ -115,7 +115,7 @@ code { font-size: 0.9em; background: var(--hover); padding: 1px 4px; border-radi
   width: 240px; flex-shrink: 0; background: var(--bg-side); border-right: 1px solid var(--border);
   padding: 14px 10px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto;
 }
-.brand { font-weight: 700; font-size: 1.2em; padding: 2px 8px 10px; letter-spacing: -0.02em; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1.2em; padding: 2px 8px 10px; letter-spacing: -0.02em; }
 .search-btn, .new-btn { display: flex; align-items: center; gap: 6px; text-align: left; margin-bottom: 4px; }
 .nav-label { font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); padding: 12px 8px 4px; }
 .nav-group { display: flex; flex-direction: column; }

@@ -167,8 +167,8 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
 - `[[` / `@` inline mention autocomplete in the editor
 - More task views (by due date / project), embedded object queries in pages
 - Calendar: drag a task to another day to change its due date (and possibly meetings' start)
-- Logo: browser favicon from `yanota-logo-minimalist-blue.png`; larger browser icon (apple-touch,
-  install) and the desktop and mobile app icons from `yanota-logo-apple-blue.png`
+- Logo: ✅ browser favicon and sidebar logo (minimalist) and home-screen icon (apple); the desktop
+  and mobile app icons come from `assets/logo/yanota-logo-apple-blue.png` with those releases
 - Filter the other object lists by tag (tasks have it); merge duplicate tags
 - Distinct generated colour per tag (today a new tag hashes its name onto 8 colours, so tags often share one)
 
