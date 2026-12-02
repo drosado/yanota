@@ -1,5 +1,6 @@
 import { EDITOR_WIDTHS, FONT_SIZE, FONTS, PALETTES, THEMES, type FontId, type Preferences } from '../core/preferences';
-import { preferences, usePreferences } from './preferences';
+import { useSyncStatus } from '../app';
+import { preferences, preferencesSync, usePreferences, usePreferencesSync } from './preferences';
 
 const THEME_LABELS: Record<Preferences['theme'], string> = { system: 'System', light: 'Light', dark: 'Dark' };
 const PALETTE_LABELS: Record<Preferences['palette'], string> = { default: 'Default', sepia: 'Sepia', nord: 'Nord' };
@@ -65,7 +66,7 @@ export function Appearance() {
   return (
     <section className="section appearance">
       <h3>Appearance</h3>
-      <p className="muted small">These settings apply to this browser only.</p>
+      <SyncToggle />
       <div className="prop">
         <label>Theme</label>
         <div className="prop-value">
@@ -132,5 +133,30 @@ export function Appearance() {
         <button onClick={() => preferences.reset()}>Reset to defaults</button>
       </div>
     </section>
+  );
+}
+
+function SyncToggle() {
+  const { enabled } = usePreferencesSync();
+  const { connected } = useSyncStatus();
+  return (
+    <div className="sync-toggle">
+      <label>
+        <input
+          type="checkbox"
+          checked={enabled}
+          disabled={!connected && !enabled}
+          onChange={(e) => (e.target.checked ? preferencesSync.enable() : preferencesSync.disable())}
+        />{' '}
+        Sync appearance across devices
+      </label>
+      <p className="muted small">
+        {enabled
+          ? 'Theme, palette and fonts are shared with your other devices where this is on; text size and page width stay per device.'
+          : connected
+            ? 'Off: these settings apply to this browser only.'
+            : 'These settings apply to this browser only. Connect Dropbox to sync them across devices.'}
+      </p>
+    </div>
   );
 }

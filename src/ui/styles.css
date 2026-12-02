@@ -319,3 +319,7 @@ code { font-size: 0.9em; background: var(--hover); padding: 1px 4px; border-radi
 .font-select { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .font-preview { color: var(--muted); }
 .appearance input[type='range'] { width: 200px; padding: 0; }
+
+.sync-toggle { margin-bottom: 8px; }
+.sync-toggle label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.sync-toggle p { margin: 2px 0 0 24px; }

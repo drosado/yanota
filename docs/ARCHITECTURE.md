@@ -150,8 +150,8 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
    decide on an own domain, since the Pages origin `drosado.github.io` is shared with any other
    site published there (accepted for now). Also fixed in the review: switching Dropbox accounts
    no longer deletes local notes; untrusted front-matter keys are ignored
-3. ✅ Preferences: themes, colour palettes, fonts, size, width; per device (next: optional sync
-   through a preferences file in storage)
+3. ✅ Preferences: themes, colour palettes, fonts, size, width; per device, with optional sync of
+   theme, palette and fonts through `.yanota/preferences.md` in storage
 4. Google sign-in, then a Google Drive adapter (`drive.file` scope: only files yanota
    creates), then Google Calendar: import events as meeting objects (read-only access),
    attendees matched to people by email
@@ -166,6 +166,9 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
 - Full-text search (MiniSearch over the local index)
 - `[[` / `@` inline mention autocomplete in the editor
 - More task views (by due date / project), embedded object queries in pages
+- Calendar: drag a task to another day to change its due date (and possibly meetings' start)
+- Logo: browser favicon from `yanota-logo-minimalist-blue.png`; larger browser icon (apple-touch,
+  install) and the desktop and mobile app icons from `yanota-logo-apple-blue.png`
 - Filter the other object lists by tag (tasks have it); merge duplicate tags
 - Distinct generated colour per tag (today a new tag hashes its name onto 8 colours, so tags often share one)
 

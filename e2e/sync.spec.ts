@@ -101,3 +101,34 @@ test('Settings → Disconnect revokes yanota\'s access at Dropbox and stops sync
   expect(await a.evaluate(() => localStorage.getItem('yanota.dropbox.tokens'))).toBeNull();
   await expect(a.locator('.sync-status')).toHaveText(/Local only/);
 });
+
+test('appearance syncs between devices that turn it on; text size stays per device', async ({ browser }) => {
+  const dropbox = new FakeDropbox();
+  const html = (page: Page) => page.evaluate(() => ({ ...document.documentElement.dataset, size: getComputedStyle(document.documentElement).fontSize }));
+  const toggle = (page: Page) => page.getByRole('checkbox', { name: 'Sync appearance across devices' });
+
+  const a = await device(browser, dropbox, '/settings');
+  await synced(a);
+  await toggle(a).check();
+  await a.getByRole('radio', { name: 'Nord' }).click();
+  await a.getByRole('radio', { name: 'Dark' }).click();
+  await expect.poll(() => dropbox.files.get('/.yanota/preferences.md')?.content ?? '', { timeout: 10_000 }).toMatch(/theme: dark\npalette: nord/);
+
+  const b = await device(browser, dropbox, '/settings');
+  await synced(b);
+  expect(await html(b)).toMatchObject({ palette: 'default' }); // off until turned on
+  await toggle(b).check();
+  await expect.poll(() => html(b)).toMatchObject({ palette: 'nord', mode: 'dark' });
+
+  // Text size is per device; the palette syncs back to A.
+  await b.getByRole('slider', { name: 'Text size' }).fill('18');
+  await b.getByRole('radio', { name: 'Sepia' }).click();
+  await expect.poll(() => dropbox.files.get('/.yanota/preferences.md')?.content ?? '', { timeout: 10_000 }).toContain('palette: sepia');
+  await syncNow(a);
+  await expect.poll(() => html(a)).toMatchObject({ palette: 'sepia', mode: 'dark', size: '15px' });
+  expect((await html(b)).size).toBe('18px');
+
+  // The file is yanota's own, never a note.
+  await b.getByRole('navigation').getByRole('link', { name: /Notes/ }).click();
+  await expect(b.getByText('Nothing here yet.')).toBeVisible();
+});

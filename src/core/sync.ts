@@ -9,11 +9,30 @@
 import { ulid } from 'ulid';
 import { fromStored, getMeta, setMeta, toStored, type StoredObject, type YanotaDB } from './db';
 import { parseObject, serializeObject } from './markdown';
+import { RESERVED_PATHS } from './preferencesFile';
 import { isEmptyDaily } from './repo';
 import { AuthError, ConflictError, type RemoteStorage } from './storage/types';
 import type { YObject } from './types';
 
 export type SyncState = 'idle' | 'syncing' | 'error' | 'unauthorized';
+
+/** A file of yanota's own (e.g. the synced preferences) that the engine syncs for someone else; never an object. */
+export interface SettingsChannel {
+  readonly path: string;
+  /** The remote revision last received or uploaded; null when none. */
+  readonly rev: string | null;
+  /** A local change is waiting to be uploaded (counted in `SyncStatus.pending`). */
+  readonly unsent: boolean;
+  /** The remote file changed (or appeared). */
+  received(content: string, rev: string): void;
+  /** The remote file is gone. */
+  removed(): void;
+  /** What to upload, if anything, and the revision it replaces (null: create). */
+  outgoing(): { content: string; baseRev: string | null } | null;
+  uploaded(rev: string): void;
+  /** The storage now belongs to another account: forget the remote state. */
+  reset(): void;
+}
 
 export interface SyncStatus {
   state: SyncState;
@@ -36,6 +55,7 @@ export class SyncEngine {
     private db: YanotaDB,
     private remote: RemoteStorage,
     private now: () => Date = () => new Date(),
+    private settings?: SettingsChannel,
   ) {}
 
   subscribe(fn: (s: SyncStatus) => void): () => void {
@@ -81,7 +101,7 @@ export class SyncEngine {
       this.setStatus({
         state: 'idle',
         lastSync: this.now().toISOString(),
-        pending: await this.db.objects.where('dirty').equals(1).count(),
+        pending: (await this.db.objects.where('dirty').equals(1).count()) + (this.settings?.unsent ? 1 : 0),
       });
     } catch (e) {
       const unauthorized = e instanceof AuthError;
@@ -108,6 +128,7 @@ export class SyncEngine {
         await this.db.objects.filter((o) => o.deleted === 1).delete();
         await this.db.objects.toCollection().modify({ remoteRev: null, dirty: 1 });
         await this.db.meta.delete(CURSOR_KEY(this.remote.kind));
+        this.settings?.reset();
       }
       await setMeta(this.db, key, current);
     });
@@ -117,6 +138,19 @@ export class SyncEngine {
     const key = CURSOR_KEY(this.remote.kind);
     const cursor = await getMeta<string>(this.db, key);
     const cs = await this.remote.list(cursor || undefined);
+
+    const reserved = (path: string) => RESERVED_PATHS.includes(path.toLowerCase());
+    const isSettings = (path: string) => !!this.settings && path.toLowerCase() === this.settings.path.toLowerCase();
+    for (const entry of cs.changed.filter((e) => isSettings(e.path))) {
+      if (entry.rev === this.settings!.rev) continue;
+      const { content, rev } = await this.remote.read(entry.path);
+      this.settings!.received(content, rev);
+    }
+    if (cs.deleted.some(isSettings) || (cs.reset && this.settings?.rev && !cs.changed.some((e) => isSettings(e.path)))) {
+      this.settings!.removed();
+    }
+    cs.changed = cs.changed.filter((e) => !reserved(e.path));
+    cs.deleted = cs.deleted.filter((p) => !reserved(p));
 
     if (cs.reset) {
       // Full listing: clean local objects whose file no longer exists were deleted remotely.
@@ -225,6 +259,19 @@ export class SyncEngine {
       } catch (e) {
         if (e instanceof ConflictError) conflicted = true;
         else throw e;
+      }
+    }
+    const out = this.settings?.outgoing();
+    if (out) {
+      try {
+        const { rev } = await this.remote.write(this.settings!.path, out.content, out.baseRev);
+        this.settings!.uploaded(rev);
+      } catch (e) {
+        if (!(e instanceof ConflictError)) throw e;
+        conflicted = true;
+        // An incremental listing omits a file that existed before the cursor, so read it here.
+        const current = await this.remote.read(this.settings!.path).catch(() => null);
+        if (current) this.settings!.received(current.content, current.rev);
       }
     }
     return conflicted;
