@@ -3,6 +3,7 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   define: { __SOURCE_REVISION__: JSON.stringify('') },
+  publicDir: false,
   ssr: { noExternal: true },
   build: {
     ssr: 'src/mcp/main.ts',
