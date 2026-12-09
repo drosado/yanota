@@ -10,6 +10,7 @@ import { ulid } from 'ulid';
 import { fromStored, getMeta, setMeta, toStored, type StoredObject, type YanotaDB } from './db';
 import { parseObject, serializeObject } from './markdown';
 import { RESERVED_PATHS } from './preferencesFile';
+import { withoutPushState } from './calendarPush';
 import { isEmptyDaily } from './repo';
 import { AuthError, ConflictError, type RemoteStorage } from './storage/types';
 import type { YObject } from './types';
@@ -228,7 +229,8 @@ export class SyncEngine {
       // A second daily note for the same date would map to the same file: keep copies as notes.
       type: remoteObj.type === 'daily' ? 'note' : remoteObj.type,
       title: `${remoteObj.title} (conflicted copy ${stamp})`,
-      props: { ...remoteObj.props, conflictOf: local.id },
+      // The copy is a separate meeting: the original's Google Calendar event is not its own.
+      props: { ...withoutPushState(remoteObj.props), conflictOf: local.id },
     };
     await this.db.objects.put(toStored(copy, { remoteRev: null, dirty: 1, version: 1 }));
     await this.db.objects.update(local.id, { remoteRev: rev });

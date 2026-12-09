@@ -83,3 +83,27 @@ describe('Settings → Meetings in Google Calendar', () => {
     expect(await screen.findByRole('status', { name: 'Google Calendar status' })).toHaveTextContent('Waiting for me@gmail.com: reconnect it above');
   });
 });
+
+describe('meeting page: Google Calendar line', () => {
+  it('is absent while Google Calendar is not in use', async () => {
+    const m = await repo.create('meeting', 'Quiet', { props: { start: '2026-12-10T09:00' } });
+    renderAt(`/o/${m.id}`);
+    await screen.findByDisplayValue('Quiet');
+    expect(screen.queryByRole('status', { name: 'Google Calendar' })).not.toBeInTheDocument();
+  });
+
+  it('says where the meeting goes, and that it is in the calendar once pushed', async () => {
+    fakeGoogle();
+    googleAccounts.put({ email: 'me@gmail.com', accessToken: 'tok-me@gmail.com', expiresAt: Date.now() + HOUR });
+    calendarRules.update({ rules: [], fallback: { account: 'me@gmail.com', calendar: 'fam', calendarName: 'Family' } });
+    const m = await repo.create('meeting', 'Dinner', { props: { start: '2026-12-10T20:00' } });
+    renderAt(`/o/${m.id}`);
+    const line = await screen.findByRole('status', { name: 'Google Calendar' });
+    expect(line).toHaveTextContent('Being copied to Google Calendar: Family (me@gmail.com)');
+    await calendarSync.runNow();
+    await waitFor(() => expect(line).toHaveTextContent('In Google Calendar: Family (me@gmail.com)'));
+    googleAccounts.put({ email: 'me@gmail.com', accessToken: 'tok-me@gmail.com', expiresAt: 0 });
+    await repo.update(m.id, { title: 'Dinner at 8' });
+    await waitFor(() => expect(line).toHaveTextContent('Waiting for Google Calendar: reconnect me@gmail.com in Settings'));
+  });
+});

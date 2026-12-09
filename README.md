@@ -80,7 +80,8 @@ per browser under Settings → Advanced.
   client ID, pasted once in that section.
 - **Meetings in Google Calendar**: meetings with a start time are copied to Google Calendar, to the
   calendar chosen by their tag (e.g. `#work` → your work calendar) or to a default calendar.
-  Edits, tag changes and deletions follow; changes made in Google are not copied back.
+  Edits, tag changes and deletions follow; changes made in Google are not copied back. A meeting's
+  page says whether it is in Google Calendar, about to be copied, or waiting for a reconnect.
 
 ## License
 

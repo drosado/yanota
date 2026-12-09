@@ -57,7 +57,7 @@ export function CalendarSettings() {
   const accounts = useGoogleAccounts();
   const rules = useRules();
   const calendars = useCalendars();
-  const tags = (useObjects(['tag']) ?? []).sort((a, b) => a.title.localeCompare(b.title));
+  const tags = [...(useObjects(['tag']) ?? [])].sort((a, b) => a.title.localeCompare(b.title));
   const status = useCalendarSync();
   const [newTag, setNewTag] = useState('');
   const [newTarget, setNewTarget] = useState<CalendarTarget | null>(null);

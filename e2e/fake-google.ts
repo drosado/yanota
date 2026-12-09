@@ -64,8 +64,10 @@ export class FakeGoogle {
       const calendar = decodeURIComponent(ev[1]);
       const id = ev[2] && decodeURIComponent(ev[2]);
       if (req.method() === 'POST') {
-        const eventId = `ev${++this.nextEvent}`;
-        this.events.set(eventId, { account: email, calendar, event: JSON.parse(req.postData() ?? '{}') });
+        const event = JSON.parse(req.postData() ?? '{}');
+        const eventId: string = event.id ?? `ev${++this.nextEvent}`;
+        if (this.events.has(eventId)) return json({ error: 'duplicate' }, 409);
+        this.events.set(eventId, { account: email, calendar, event });
         return json({ id: eventId });
       }
       const found = id ? this.events.get(id) : undefined;

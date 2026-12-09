@@ -72,6 +72,22 @@ describe('SyncEngine', () => {
     expect(await a.db.objects.count()).toBe(2);
   });
 
+  it('a conflicted copy of a meeting does not take over its Google Calendar event', async () => {
+    const a = device(remote);
+    const b = device(remote);
+    const m = await a.repo.create('meeting', 'Sync', { props: { gcalEventId: 'ev1', gcalAccount: 'me@x', gcalCalendar: 'c', gcalHash: 'h' } });
+    await a.sync.sync();
+    await b.sync.sync();
+    await a.repo.update(m.id, { body: 'A' });
+    await b.repo.update(m.id, { body: 'B' });
+    await a.sync.sync();
+    await b.sync.sync();
+    const copy = (await b.db.objects.toArray()).find((o) => o.props.conflictOf === m.id)!;
+    expect(copy.props).not.toHaveProperty('gcalEventId');
+    expect(copy.props).not.toHaveProperty('gcalAccount');
+    expect((await b.repo.get(m.id))!.props.gcalEventId).toBe('ev1');
+  });
+
   it('merges the same daily note created on two devices', async () => {
     const a = device(remote);
     const b = device(remote);

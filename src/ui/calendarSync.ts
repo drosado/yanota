@@ -27,6 +27,7 @@ const pusher = new CalendarPusher({
     const a = googleAccounts.get(account);
     return a && !isExpired(a) ? a.accessToken : null;
   },
+  connected: (account) => !!googleAccounts.get(account),
   expired: (account, token) => {
     const a = googleAccounts.get(account);
     if (a?.accessToken === token) googleAccounts.put({ ...a, expiresAt: 0 });
@@ -48,7 +49,8 @@ export const calendarSync = {
     if (!googleAccounts.list().length || !navigator.onLine) return;
     setStatus({ running: true });
     try {
-      const r = await pusher.run();
+      // One pass at a time across tabs: a tab that has not seen another's insert would create the event again.
+      const r = navigator.locks ? await navigator.locks.request('yanota.calendar.push', () => pusher.run()) : await pusher.run();
       setStatus({ running: false, lastRun: new Date().toISOString(), waiting: r.waiting, error: null });
     } catch (e) {
       setStatus({ running: false, error: e instanceof Error ? e.message : String(e) });

@@ -174,6 +174,9 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
 - Calendar: ✅ drag a task to another day (or Shift + arrow keys) to change its due date; maybe meetings' start later
 - Logo: ✅ browser favicon and sidebar logo (minimalist) and home-screen icon (apple); the desktop
   and mobile app icons come from `assets/logo/yanota-logo-apple-blue.png` with those releases
+- AI agent access: a yanota MCP server (in this repo, reusing the platform-free core) so Claude
+  or another agent can search and read objects, later create notes and tasks; read-only first.
+  Meanwhile an agent can read the Markdown files in `Dropbox/Apps/yanota/` on a synced computer
 - Filter the other object lists by tag (tasks have it); merge duplicate tags
 - Distinct generated colour per tag (today a new tag hashes its name onto 8 colours, so tags often share one)
 

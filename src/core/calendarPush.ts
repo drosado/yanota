@@ -4,13 +4,14 @@
  * fields (`gcalAccount`, `gcalCalendar`, `gcalEventId`, `gcalHash`), so every device knows about
  * the event; a per-device list of pushed events lets a deleted meeting's event be removed.
  */
-import { calendarFor, type CalendarRules } from './calendarRules';
+import { calendarFor, type CalendarRules, type CalendarTarget } from './calendarRules';
 import type { StoredObject, YanotaDB } from './db';
-import { GoogleCalendarApi, GoogleNotFoundError, type GoogleEvent } from './google';
+import { GoogleCalendarApi, GoogleHttpError, GoogleNotFoundError, type GoogleEvent } from './google';
 import type { Repo } from './repo';
 import { AuthError } from './storage/types';
 
 const PUSHED_KEY = 'gcal.pushed';
+const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
 interface Pushed {
   account: string;
@@ -33,6 +34,7 @@ export function toGoogleEvent(m: Pick<StoredObject, 'id' | 'title' | 'body' | 'p
     .filter(Boolean)
     .join('\n\n');
   const base = {
+    status: 'confirmed' as const,
     summary: m.title || 'Untitled',
     description,
     ...(typeof m.props.location === 'string' && m.props.location ? { location: m.props.location } : {}),
@@ -62,11 +64,44 @@ function plusHour(dt: string): string {
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
 }
 
+/**
+ * The Google event id for a meeting: the same on every device (hex of the meeting id), so a second
+ * device's insert of the same meeting fails with 409 instead of creating a duplicate.
+ */
+export function googleEventId(meetingId: string): string {
+  return Array.from(new TextEncoder().encode(meetingId), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 /** A short, stable hash of the event yanota would write (FNV-1a over its JSON). */
 export function eventHash(e: GoogleEvent): string {
   let h = 0x811c9dc5;
   for (const c of JSON.stringify(e)) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0;
   return h.toString(36);
+}
+
+export type MeetingCalendarState =
+  | { kind: 'no-start' | 'no-calendar' }
+  | { kind: 'synced' | 'pending' | 'waiting' | 'not-connected'; target: CalendarTarget };
+
+/**
+ * What the push does with a meeting: copied and up to date, about to be copied, waiting for its
+ * account to be reconnected (`expired`) or connected on this device (`absent`), or not copied.
+ */
+export function meetingCalendarState(
+  m: Pick<StoredObject, 'id' | 'title' | 'body' | 'props'>,
+  rules: CalendarRules,
+  attendees: string[],
+  account: (email: string) => 'valid' | 'expired' | 'absent',
+): MeetingCalendarState {
+  const event = toGoogleEvent(m, { timeZone: '', link: '', attendees });
+  if (!event) return { kind: 'no-start' };
+  const target = calendarFor(rules, Array.isArray(m.props.tags) ? m.props.tags : []);
+  if (!target) return { kind: 'no-calendar' };
+  const pushedThere =
+    !!m.props.gcalEventId && str(m.props.gcalAccount).toLowerCase() === target.account.toLowerCase() && m.props.gcalCalendar === target.calendar;
+  if (pushedThere && m.props.gcalHash === eventHash(event)) return { kind: 'synced', target };
+  const a = account(target.account);
+  return { kind: a === 'valid' ? 'pending' : a === 'expired' ? 'waiting' : 'not-connected', target };
 }
 
 export interface CalendarPushDeps {
@@ -75,13 +110,21 @@ export interface CalendarPushDeps {
   rules: () => CalendarRules;
   /** A valid access token for the account, or null when it is not connected or has expired. */
   token: (account: string) => string | null;
+  /** Whether the account is connected on this device, valid or expired; others are not reported as waiting. Default: all. */
+  connected?: (account: string) => boolean;
   /** Called with the token Google rejected. */
   expired: (account: string, token: string) => void;
   link: (id: string) => string;
   timeZone: string;
 }
 
-const str = (v: unknown) => (typeof v === 'string' ? v : '');
+const PUSH_STATE_KEYS = ['gcalEventId', 'gcalAccount', 'gcalCalendar', 'gcalHash'];
+
+/** The props without the Google Calendar push state. */
+export function withoutPushState<T>(props: Record<string, T>): Record<string, T> {
+  return Object.fromEntries(Object.entries(props).filter(([k]) => !PUSH_STATE_KEYS.includes(k)));
+}
+
 
 export class CalendarPusher {
   private running: Promise<CalendarPushResult> | null = null;
@@ -97,25 +140,27 @@ export class CalendarPusher {
     const { db, repo } = this.deps;
     const waiting = new Set<string>();
     let changed = 0;
+    let failure: unknown = null;
     const pushed = ((await db.meta.get(PUSHED_KEY))?.value ?? {}) as Record<string, Pushed>;
     const savePushed = () => db.meta.put({ key: PUSHED_KEY, value: pushed });
 
     /** The API for an account, or null (the account is then reported as waiting). */
     const api = (account: string) => {
       const t = this.deps.token(account);
-      if (!t) waiting.add(account);
+      if (!t && (this.deps.connected?.(account) ?? true)) waiting.add(account);
       return t ? { g: new GoogleCalendarApi(t), t } : null;
     };
-    /** Runs a Google call; a rejected token marks the account expired and waiting. */
+    /** Runs a Google call; a rejected token marks the account expired and waiting, another error is kept for the end of the pass. */
     const google = async <T>(account: string, call: (g: GoogleCalendarApi) => Promise<T>): Promise<{ ok: true; value: T } | { ok: false }> => {
       const a = api(account);
       if (!a) return { ok: false };
       try {
         return { ok: true, value: await call(a.g) };
       } catch (e) {
-        if (!(e instanceof AuthError)) throw e;
-        this.deps.expired(account, a.t);
-        waiting.add(account);
+        if (e instanceof AuthError) {
+          this.deps.expired(account, a.t);
+          waiting.add(account);
+        } else failure ??= e;
         return { ok: false };
       }
     };
@@ -155,7 +200,8 @@ export class CalendarPusher {
         changed++;
       }
       if (!target || !event) continue;
-      const hash = eventHash(event);
+      // Time zone and link differ between devices; hashing them would make devices rewrite each other's events.
+      const hash = eventHash(toGoogleEvent(m, { timeZone: '', link: '', attendees })!);
       if (sameTarget && m.props.gcalHash === hash) continue;
 
       const r = await google(target.account, async (g) => {
@@ -167,7 +213,15 @@ export class CalendarPusher {
             if (!(e instanceof GoogleNotFoundError)) throw e; // deleted in Google: create it again
           }
         }
-        return g.insertEvent(target.calendar, event);
+        const id = googleEventId(m.id);
+        try {
+          return await g.insertEvent(target.calendar, { ...event, id });
+        } catch (e) {
+          // Created meanwhile by another device, or kept as cancelled by Google after a move away: take it over.
+          if (!(e instanceof GoogleHttpError && e.status === 409)) throw e;
+          await g.updateEvent(target.calendar, id, event);
+          return id;
+        }
       });
       if (!r.ok) continue;
       pushed[m.id] = { account: target.account, calendar: target.calendar, eventId: r.value };
@@ -176,6 +230,7 @@ export class CalendarPusher {
       changed++;
     }
     await savePushed();
+    if (failure) throw failure;
     return { waiting: [...waiting], changed };
   }
 }

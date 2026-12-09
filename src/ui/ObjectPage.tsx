@@ -8,6 +8,7 @@ import { dailyId, getType, type YObject } from '../core/types';
 import { ObjectChip, TagPill } from './common';
 import { Editor } from './Editor';
 import { createPendingSaves, PendingSavesContext, useCancelOnDelete } from './pendingSaves';
+import { MeetingCalendarStatus } from './MeetingCalendarStatus';
 import { PropertiesPanel } from './PropertiesPanel';
 
 export function ObjectPage() {
@@ -68,6 +69,7 @@ function ObjectView({ obj, saved }: { obj: YObject; saved: boolean }) {
         </div>
         <TitleInput obj={obj} />
         <PropertiesPanel obj={obj} />
+        {obj.type === 'meeting' && <MeetingCalendarStatus meeting={obj} />}
         <Editor obj={obj} />
         {obj.type === 'notebook' && <NotebookContents notebook={obj} />}
         {obj.type === 'tag' && <TaggedObjects tag={obj} />}

@@ -69,11 +69,12 @@ test('meetings go to the Google calendar their tag selects, follow edits and tag
   await page.getByRole('combobox', { name: 'Calendar for a new rule' }).selectOption({ label: 'Team — me@work.example' });
   await page.getByRole('button', { name: 'Add rule' }).click();
   await expect.poll(() => google.eventList(), { timeout: 15_000 }).toEqual(['me@work.example/team-me@work.example: Planning']);
+  await page.goto(meetingUrl);
+  await expect(page.getByRole('status', { name: 'Google Calendar' })).toHaveText('📅 In Google Calendar: Team (me@work.example)');
   // The rules reach Dropbox, for the other devices.
   await expect.poll(() => dropbox.files.get('/.yanota/calendar.md')?.content ?? '', { timeout: 15_000 }).toContain('calendar: team-me@work.example');
 
   // Removing the tag moves the event to the default calendar; a rename follows.
-  await page.goto(meetingUrl);
   await page.locator('.tags-editor').getByTitle('Remove tag work').click();
   await page.locator('.title-input').fill('Planning v2');
   await page.getByRole('navigation').getByRole('link', { name: /Meetings/ }).click();

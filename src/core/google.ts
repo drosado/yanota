@@ -107,6 +107,10 @@ export class GoogleApi {
 
 /** The parts of a Google Calendar event yanota writes. */
 export interface GoogleEvent {
+  /** Chosen by the client on insert: base32hex characters (0-9, a-v), 5 to 1024 of them. */
+  id?: string;
+  /** `confirmed` also restores an event Google keeps as cancelled after a delete. */
+  status: 'confirmed';
   summary: string;
   description: string;
   location?: string;
@@ -132,7 +136,7 @@ export class GoogleCalendarApi extends GoogleApi {
     }
   }
 
-  /** Creates the event; returns its id. */
+  /** Creates the event; returns its id. @throws GoogleHttpError 409 when `event.id` is taken in this calendar (also by a deleted event). */
   async insertEvent(calendar: string, event: GoogleEvent): Promise<string> {
     return (await this.send<{ id: string }>(this.eventsUrl(calendar), 'POST', event)).id;
   }
