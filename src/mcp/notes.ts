@@ -132,7 +132,9 @@ export class NoteIndex {
     for (const o of this.objects) {
       if (!this.matches(o, f)) continue;
       const title = o.title.toLowerCase();
-      const text = [o.body, ...Object.values(o.props).flat().filter((v): v is string => typeof v === 'string')].join('\n');
+      const hidden = new Set(getType(o.type).fields.filter((x) => x.hidden).map((x) => x.key));
+      const shown = Object.entries(o.props).filter(([k]) => !hidden.has(k)).map(([, v]) => v);
+      const text = [o.body, ...shown.flat().filter((v): v is string => typeof v === 'string')].join('\n');
       const lower = text.toLowerCase();
       if (!words.every((w) => title.includes(w) || lower.includes(w))) continue;
       hits.push({ o, inTitle: words.every((w) => title.includes(w)), snippet: snippetOf(o.body, words) });
@@ -157,11 +159,11 @@ export class NoteIndex {
       .map((o) => this.summary(o));
   }
 
-  /** Meetings starting, tasks due and daily notes dated from `from` to `to` (YYYY-MM-DD, inclusive), by date. */
+  /** Meetings starting, tasks and projects due, and daily notes dated from `from` to `to` (YYYY-MM-DD, inclusive), by date. */
   agenda(from: string, to: string): (ObjectSummary & { date: string })[] {
     const out: (ObjectSummary & { date: string })[] = [];
     for (const o of this.objects) {
-      const raw = o.type === 'meeting' ? o.props.start : o.type === 'task' ? o.props.due : o.type === 'daily' ? o.props.date : null;
+      const raw = o.type === 'meeting' ? o.props.start : o.type === 'task' || o.type === 'project' ? o.props.due : o.type === 'daily' ? o.props.date : null;
       if (typeof raw !== 'string' || !raw) continue;
       const day = raw.slice(0, 10);
       if (day < from || day > to) continue;

@@ -28,7 +28,8 @@ export function liveIndex(mirror: Mirror, opts: { maxAgeMs?: number; now?: () =>
       if (e instanceof AuthError) throw new AuthError(`${e.message}${loginHint ? `. ${loginHint}` : ''}`);
       if (!index && !mirror.files().length) throw e;
       log(`Could not refresh from storage, using the last copy: ${e instanceof Error ? e.message : String(e)}`);
-      index ??= new NoteIndex(mirror.files());
+      refreshedAt = now();
+      index = new NoteIndex(mirror.files());
     }
     return index;
   };

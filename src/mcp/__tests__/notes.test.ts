@@ -14,7 +14,7 @@ function fixture() {
   const work = obj('tag', 'Work', { color: 'blue' }, '', 'tag-work');
   const home = obj('tag', 'Home', {}, '', 'tag-home');
   const ada = obj('person', 'Ada Lovelace', { organization: 'Analytical' }, '', 'ada');
-  const proj = obj('project', 'Engine', { status: 'active' }, '', 'engine');
+  const proj = obj('project', 'Engine', { status: 'active', due: '2026-12-11' }, '', 'engine');
   const note = obj('note', 'Budget review', { tags: ['tag-work'] }, 'Numbers for the [Engine](yanota:engine) budget, ask [Ada](yanota:ada).', 'n1', '2026-12-01T10:00:00.000Z');
   const note2 = obj('note', 'Garden', { tags: ['tag-home'] }, 'Plant the budget tomatoes.', 'n2', '2026-12-05T10:00:00.000Z');
   const t1 = obj('task', 'Send budget', { status: 'doing', due: '2026-12-12', project: 'engine', tags: ['tag-work'] }, '', 't1', '2026-12-03T10:00:00.000Z');
@@ -83,11 +83,12 @@ describe('NoteIndex', () => {
     expect(index.tasks({ dueAfter: '2026-12-12' }).map((o) => o.id)).toEqual(['t1']);
   });
 
-  it('agenda has meetings, due tasks and daily notes in the range, by date', () => {
+  it('agenda has meetings, due tasks and projects, and daily notes in the range, by date', () => {
     const index = fixture();
     expect(index.agenda('2026-12-10', '2026-12-11').map((o) => [o.date, o.id])).toEqual([
       ['2026-12-10', 'daily-2026-12-10'],
       ['2026-12-10', 't4'],
+      ['2026-12-11', 'engine'],
       ['2026-12-11', 't2'],
       ['2026-12-11T09:30', 'm1'],
     ]);
@@ -103,6 +104,10 @@ describe('NoteIndex', () => {
     expect(index.read('ada')!.backlinks.map((o) => o.id).sort()).toEqual(['m1', 'n1']);
     expect(index.read('t1')!.fields.project).toBe('Engine (engine)');
     expect(index.read('missing')).toBeUndefined();
+  });
+
+  it('search ignores hidden fields', () => {
+    expect(fixture().search('abc')).toEqual([]);
   });
 
   it('keeps references to missing objects as ids', () => {

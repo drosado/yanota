@@ -32,6 +32,7 @@ export class Mirror {
   /**
    * Applies the remote changes since the last refresh (all files on the first one) and saves the state.
    * @returns whether any file was added, changed or removed.
+   * @throws the first download error, after keeping the files that were downloaded.
    */
   async refresh(): Promise<boolean> {
     const cs = await this.remote.list(this.state.cursor ?? undefined);
@@ -40,6 +41,7 @@ export class Mirror {
     const next = new Map(cs.reset ? [] : prev);
     for (const path of cs.deleted) next.delete(path.toLowerCase());
     let downloaded = false;
+    let failure: unknown;
     for (const e of cs.changed) {
       const key = e.path.toLowerCase();
       const known = prev.get(key);
@@ -47,14 +49,22 @@ export class Mirror {
         next.set(key, { ...known, path: e.path });
         continue;
       }
-      const { content, rev } = await this.remote.read(e.path);
-      next.set(key, { path: e.path, rev, content });
-      downloaded = true;
+      try {
+        const { content, rev } = await this.remote.read(e.path);
+        next.set(key, { path: e.path, rev, content });
+        downloaded = true;
+      } catch (err) {
+        if (known) next.set(key, known);
+        failure ??= err;
+      }
     }
     const changed = downloaded || next.size !== prev.size || [...prev.keys()].some((k) => !next.has(k));
-    const cursorMoved = cs.cursor !== this.state.cursor;
-    this.state = { cursor: cs.cursor, files: Object.fromEntries([...next.values()].map(({ path, rev, content }) => [path, { rev, content }])) };
+    // After a failed download the old cursor is kept, so the next refresh lists that file again.
+    const cursor = failure === undefined ? cs.cursor : this.state.cursor;
+    const cursorMoved = cursor !== this.state.cursor;
+    this.state = { cursor, files: Object.fromEntries([...next.values()].map(({ path, rev, content }) => [path, { rev, content }])) };
     if (changed || cursorMoved) this.store.save(this.state);
+    if (failure !== undefined) throw failure;
     return changed;
   }
 }

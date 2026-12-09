@@ -59,6 +59,20 @@ describe('liveIndex', () => {
     expect(log).toHaveBeenCalledWith('Could not refresh from storage, using the last copy: offline');
   });
 
+  it('after a failed refresh, waits maxAgeMs before trying again', async () => {
+    const remote = await storageWith();
+    const mirror = new Mirror(remote, noStore);
+    let t = 0;
+    const index = liveIndex(mirror, { maxAgeMs: 1000, now: () => t });
+    await index();
+    const list = vi.spyOn(remote, 'list').mockRejectedValue(new Error('offline'));
+    t = 2000;
+    expect((await index()).objects).toHaveLength(2);
+    t = 2500;
+    await index();
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
   it('starts from the cached files when storage cannot be reached', async () => {
     const remote = await storageWith();
     const cached = new Mirror(remote, noStore);

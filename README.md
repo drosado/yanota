@@ -87,7 +87,7 @@ per browser under Settings → Advanced.
 
 `yanota-mcp` is an [MCP](https://modelcontextprotocol.io) server that gives Claude or another AI
 agent **read-only** access to your notes: `search`, `list_objects`, `read_object` (fields, body and
-backlinks), `list_tasks` and `agenda` (meetings, due tasks and daily notes between two dates). It
+backlinks), `list_tasks` and `agenda` (meetings, due tasks and projects, and daily notes between two dates). It
 runs on your computer and reads your files straight from Dropbox.
 
 ```bash

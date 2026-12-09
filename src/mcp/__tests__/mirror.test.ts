@@ -80,6 +80,25 @@ describe('Mirror', () => {
     expect(sorted(next)).toEqual([['notes/a.md', 'A'], ['notes/b.md', 'B']]);
   });
 
+  it('keeps the files downloaded before a failed download, and lists the failed one again', async () => {
+    const remote = new MemoryStorage();
+    await remote.write('notes/a.md', 'A', null);
+    await remote.write('notes/b.md', 'B', null);
+    const store = memoryStore();
+    const mirror = new Mirror(remote, store);
+    const read = vi.spyOn(remote, 'read');
+    read.mockImplementationOnce(async () => {
+      throw new Error('offline');
+    });
+    await expect(mirror.refresh()).rejects.toThrow('offline');
+    expect(mirror.files()).toHaveLength(1);
+    expect(store.saves).toBe(1);
+    read.mockClear();
+    expect(await mirror.refresh()).toBe(true);
+    expect(sorted(mirror)).toEqual([['notes/a.md', 'A'], ['notes/b.md', 'B']]);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   it('saves only when files or the cursor changed, and ignores a corrupt saved state', async () => {
     const remote = new MemoryStorage();
     await remote.write('notes/a.md', 'A', null);

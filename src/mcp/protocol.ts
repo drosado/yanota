@@ -102,5 +102,10 @@ export class McpServer {
         if (reply) write(reply + '\n');
       }
     }
+    const last = buf.trim();
+    if (last) {
+      const reply = await this.handleLine(last);
+      if (reply) write(reply + '\n');
+    }
   }
 }

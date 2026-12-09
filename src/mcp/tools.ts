@@ -109,7 +109,7 @@ export function yanotaTools(index: () => Promise<NoteIndex>, objectUrl: (id: str
     },
     {
       name: 'agenda',
-      description: 'Meetings, tasks due and daily notes from one date to another (inclusive), in date order.',
+      description: 'Meetings, tasks and projects due, and daily notes from one date to another (inclusive), in date order.',
       inputSchema: { type: 'object', properties: { from: dateArg('First day (YYYY-MM-DD).'), to: dateArg('Last day (YYYY-MM-DD).') }, required: ['from', 'to'] },
       async call(args) {
         const from = date(args, 'from', true)!;

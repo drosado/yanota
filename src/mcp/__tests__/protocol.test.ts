@@ -70,4 +70,10 @@ describe('McpServer', () => {
     expect(out.every((l) => l.endsWith('\n'))).toBe(true);
     expect(JSON.parse(out[0]).result.content[0].text).toBe('echo: héllo ✓');
   });
+
+  it('answers a last message that has no trailing newline', async () => {
+    const out: string[] = [];
+    await server().serve(Readable.from([JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'ping' })]), (l) => out.push(l));
+    expect(out.map((l) => JSON.parse(l).id)).toEqual([3]);
+  });
 });

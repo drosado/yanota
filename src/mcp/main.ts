@@ -62,7 +62,8 @@ async function main() {
     options: { dir: { type: 'string' }, 'app-url': { type: 'string' }, 'app-key': { type: 'string' }, help: { type: 'boolean', short: 'h' } },
   });
   const appKey = values['app-key'] || process.env.YANOTA_DROPBOX_APP_KEY || BUILTIN_DROPBOX_APP_KEY;
-  const tokenPath = join(configDir(), 'dropbox.json');
+  // A refresh token works only with the app key it was issued to.
+  const tokenPath = join(configDir(), appKey === BUILTIN_DROPBOX_APP_KEY ? 'dropbox.json' : `dropbox-${appKey}.json`);
   const tokens = fileTokenStore(tokenPath);
   const command = positionals[0];
 
@@ -76,7 +77,9 @@ async function main() {
     const rl = createInterface({ input: process.stdin, output: process.stdout });
     const code = await rl.question('Code: ');
     rl.close();
-    tokens.save(await finishDropboxLogin(appKey, login, code));
+    const next = await finishDropboxLogin(appKey, login, code);
+    if (tokens.load()) await new DropboxStorage(appKey, tokens).revoke().catch(() => {});
+    tokens.save(next);
     rmSync(join(cacheDir(), `dropbox-${appKey}.json`), { force: true });
     process.stdout.write(`Connected. The token is in ${tokenPath}.\n`);
     return;
