@@ -123,7 +123,7 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}'],
     coverage: {
       include: ['src/**'],
-      exclude: ['src/**/__tests__/**', 'src/test-setup.ts', 'src/main.tsx'],
+      exclude: ['src/**/__tests__/**', 'src/test-setup.ts', 'src/main.tsx', 'src/mcp/main.ts'],
     },
   },
 });
