@@ -327,3 +327,6 @@ code { font-size: 0.9em; background: var(--hover); padding: 1px 4px; border-radi
 
 .google-accounts { list-style: none; padding: 0; margin: 8px 0; }
 .google-account { align-items: center; margin: 4px 0; }
+.calendar-rules { list-style: none; padding: 0; margin: 8px 0; }
+.calendar-rules .row { align-items: center; margin: 4px 0; }
+.rule-tag { font-weight: 600; }

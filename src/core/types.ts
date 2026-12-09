@@ -154,7 +154,11 @@ export const BUILTIN_TYPES: TypeSchema[] = [
       { key: 'location', label: 'Location', kind: 'text' },
       { key: 'attendees', label: 'Attendees', kind: 'refs', refTypes: ['person'] },
       { key: 'project', label: 'Project', kind: 'ref', refTypes: ['project'] },
+      // Where the meeting was last pushed to Google Calendar, and a hash of what was pushed.
       { key: 'gcalEventId', label: 'Google Calendar event', kind: 'text', hidden: true },
+      { key: 'gcalAccount', label: 'Google account', kind: 'text', hidden: true },
+      { key: 'gcalCalendar', label: 'Google calendar', kind: 'text', hidden: true },
+      { key: 'gcalHash', label: 'Google Calendar version', kind: 'text', hidden: true },
     ],
   },
   {

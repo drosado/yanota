@@ -69,7 +69,7 @@ describe('GoogleApi', () => {
 
   it('keeps the caller’s headers whatever form they are given in', async () => {
     const calls = mockFetch(() => json({ email: 'me@example.com' }));
-    await (new GoogleApi('tok') as unknown as { call: (u: string, i: RequestInit) => Promise<unknown> }).call('https://www.googleapis.com/x', {
+    await (new GoogleApi('tok') as unknown as { request: (u: string, i: RequestInit) => Promise<unknown> }).request('https://www.googleapis.com/x', {
       headers: new Headers({ 'Content-Type': 'application/json' }),
     });
     expect(calls[0].init.headers).toEqual({ 'content-type': 'application/json', Authorization: 'Bearer tok' });

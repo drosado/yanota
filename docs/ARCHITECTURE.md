@@ -156,8 +156,9 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
    tokens, renewed with one click):
    - ✅ Google accounts: connect several (e.g. personal and work) in Settings; sign-in in a
      popup, no Google script loaded
-   - meetings pushed to Google Calendar (yanota → Google), the calendar chosen by the
-     meeting's tag (e.g. `#work` → the work account's calendar)
+   - ✅ meetings pushed to Google Calendar (yanota → Google), the calendar chosen by the
+     meeting's tag (e.g. `#work` → the work account's calendar) or a default; the rules are
+     shared through `.yanota/calendar.md`
    - Google Drive storage waits for the desktop app, which can keep a permanent sign-in
 5. Add a logo to the application, visible on the browser, github, desktop, mobile deployment.
 6. Desktop app release: Tauri wrapper with installers for Windows, macOS and Linux, built

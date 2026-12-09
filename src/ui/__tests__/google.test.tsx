@@ -184,8 +184,10 @@ describe('Settings → Google accounts', () => {
   });
 
   it('a token rejected after the account was reconnected leaves the new token in place', async () => {
-    let reject401!: () => void;
-    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((r) => (reject401 = () => r(new Response('{}', { status: 401 }))))));
+    // Every request (the row's, and the calendar pickers' in the section below) waits, then gets a 401.
+    const pending: ((r: Response) => void)[] = [];
+    const reject401 = () => pending.splice(0).forEach((r) => r(new Response('{}', { status: 401 })));
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((r) => pending.push(r))));
     googleAccounts.put({ email: 'gone@x.example', accessToken: 'tok-gone', expiresAt: Date.now() + HOUR });
     const user = userEvent.setup();
     renderAt('/settings');
@@ -193,7 +195,6 @@ describe('Settings → Google accounts', () => {
     await user.click(within(row).getByRole('button', { name: 'Show calendars' }));
     googleAccounts.put({ email: 'gone@x.example', accessToken: 'tok-new', expiresAt: Date.now() + HOUR }); // reconnected meanwhile
     reject401();
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
     await new Promise((r) => setTimeout(r, 20));
     expect(googleAccounts.get('gone@x.example')).toMatchObject({ accessToken: 'tok-new' });
     expect(isExpired(googleAccounts.get('gone@x.example')!)).toBe(false);

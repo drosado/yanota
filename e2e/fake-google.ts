@@ -14,6 +14,14 @@ export class FakeGoogle {
   revoked: string[] = [];
   /** Sign-in requests, as their query parameters. */
   signIns: Record<string, string>[] = [];
+  /** Calendar events by id. */
+  events = new Map<string, { account: string; calendar: string; event: { summary: string; start: Record<string, string> } }>();
+  private nextEvent = 0;
+
+  /** The events as `account/calendar: title`, sorted. */
+  eventList(): string[] {
+    return [...this.events.values()].map((e) => `${e.account}/${e.calendar}: ${e.event.summary}`).sort();
+  }
 
   calendars = (email: string) => [
     { id: email, summary: email, primary: true },
@@ -51,6 +59,26 @@ export class FakeGoogle {
     if (!email.includes('@')) return json({ error: 'invalid_token' }, 401);
     if (url.pathname === '/v1/userinfo') return json({ sub: email, email, email_verified: true });
     if (url.pathname === '/calendar/v3/users/me/calendarList') return json({ items: this.calendars(email) });
+    const ev = /^\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/([^/]+))?$/.exec(url.pathname);
+    if (ev) {
+      const calendar = decodeURIComponent(ev[1]);
+      const id = ev[2] && decodeURIComponent(ev[2]);
+      if (req.method() === 'POST') {
+        const eventId = `ev${++this.nextEvent}`;
+        this.events.set(eventId, { account: email, calendar, event: JSON.parse(req.postData() ?? '{}') });
+        return json({ id: eventId });
+      }
+      const found = id ? this.events.get(id) : undefined;
+      if (!found || found.account !== email || found.calendar !== calendar) return json({ error: 'not found' }, 404);
+      if (req.method() === 'PUT') {
+        found.event = JSON.parse(req.postData() ?? '{}');
+        return json({ id });
+      }
+      if (req.method() === 'DELETE') {
+        this.events.delete(id!);
+        return route.fulfill({ status: 204, headers: cors });
+      }
+    }
     return json({ error: 'not found' }, 404);
   }
 }

@@ -55,8 +55,12 @@ export class SyncEngine {
     private db: YanotaDB,
     private remote: RemoteStorage,
     private now: () => Date = () => new Date(),
-    private settings?: SettingsChannel,
-  ) {}
+    settings: SettingsChannel | SettingsChannel[] = [],
+  ) {
+    this.settings = Array.isArray(settings) ? settings : [settings];
+  }
+
+  private settings: SettingsChannel[];
 
   subscribe(fn: (s: SyncStatus) => void): () => void {
     this.listeners.add(fn);
@@ -101,7 +105,7 @@ export class SyncEngine {
       this.setStatus({
         state: 'idle',
         lastSync: this.now().toISOString(),
-        pending: (await this.db.objects.where('dirty').equals(1).count()) + (this.settings?.unsent ? 1 : 0),
+        pending: (await this.db.objects.where('dirty').equals(1).count()) + this.settings.filter((c) => c.unsent).length,
       });
     } catch (e) {
       const unauthorized = e instanceof AuthError;
@@ -128,7 +132,7 @@ export class SyncEngine {
         await this.db.objects.filter((o) => o.deleted === 1).delete();
         await this.db.objects.toCollection().modify({ remoteRev: null, dirty: 1 });
         await this.db.meta.delete(CURSOR_KEY(this.remote.kind));
-        this.settings?.reset();
+        for (const c of this.settings) c.reset();
       }
       await setMeta(this.db, key, current);
     });
@@ -140,14 +144,14 @@ export class SyncEngine {
     const cs = await this.remote.list(cursor || undefined);
 
     const reserved = (path: string) => RESERVED_PATHS.includes(path.toLowerCase());
-    const isSettings = (path: string) => !!this.settings && path.toLowerCase() === this.settings.path.toLowerCase();
-    for (const entry of cs.changed.filter((e) => isSettings(e.path))) {
-      if (entry.rev === this.settings!.rev) continue;
-      const { content, rev } = await this.remote.read(entry.path);
-      this.settings!.received(content, rev);
-    }
-    if (cs.deleted.some(isSettings) || (cs.reset && this.settings?.rev && !cs.changed.some((e) => isSettings(e.path)))) {
-      this.settings!.removed();
+    for (const channel of this.settings) {
+      const mine = (path: string) => path.toLowerCase() === channel.path.toLowerCase();
+      for (const entry of cs.changed.filter((e) => mine(e.path))) {
+        if (entry.rev === channel.rev) continue;
+        const { content, rev } = await this.remote.read(entry.path);
+        channel.received(content, rev);
+      }
+      if (cs.deleted.some(mine) || (cs.reset && channel.rev && !cs.changed.some((e) => mine(e.path)))) channel.removed();
     }
     cs.changed = cs.changed.filter((e) => !reserved(e.path));
     cs.deleted = cs.deleted.filter((p) => !reserved(p));
@@ -261,17 +265,18 @@ export class SyncEngine {
         else throw e;
       }
     }
-    const out = this.settings?.outgoing();
-    if (out) {
+    for (const channel of this.settings) {
+      const out = channel.outgoing();
+      if (!out) continue;
       try {
-        const { rev } = await this.remote.write(this.settings!.path, out.content, out.baseRev);
-        this.settings!.uploaded(rev);
+        const { rev } = await this.remote.write(channel.path, out.content, out.baseRev);
+        channel.uploaded(rev);
       } catch (e) {
         if (!(e instanceof ConflictError)) throw e;
         conflicted = true;
         // An incremental listing omits a file that existed before the cursor, so read it here.
-        const current = await this.remote.read(this.settings!.path).catch(() => null);
-        if (current) this.settings!.received(current.content, current.rev);
+        const current = await this.remote.read(channel.path).catch(() => null);
+        if (current) channel.received(current.content, current.rev);
       }
     }
     return conflicted;

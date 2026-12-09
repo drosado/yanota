@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PREFERENCES, syncedPart } from '../preferences';
-import { parsePreferencesFile, PREFERENCES_PATH, serializePreferencesFile } from '../preferencesFile';
+import { CALENDAR_RULES_PATH, parsePreferencesFile, PREFERENCES_PATH, serializePreferencesFile } from '../preferencesFile';
 import { MemoryStorage } from '../storage/memory';
 import { ConflictError } from '../storage/types';
 import { SyncEngine, type SettingsChannel } from '../sync';
@@ -30,10 +30,10 @@ describe('preferences file', () => {
 });
 
 /** A channel that records what the engine does and uploads what a test puts in `pending`. */
-function fakeChannel() {
+function fakeChannel(path = PREFERENCES_PATH) {
   const calls: string[] = [];
   const ch = {
-    path: PREFERENCES_PATH,
+    path,
     rev: null as string | null,
     pending: null as string | null,
     received: vi.fn((content: string, rev: string) => {
@@ -181,5 +181,23 @@ describe('SyncEngine settings channel', () => {
     const accountB = new MemoryStorage('B');
     await new SyncEngine(a.db, accountB, undefined, ch).sync();
     expect(ch.calls).toEqual(['received from A', 'reset']);
+  });
+
+  it('several channels each get their own file, and each one\'s unsent change counts as pending', async () => {
+    remote.externalWrite(PREFERENCES_PATH, 'prefs v1');
+    remote.externalWrite(CALENDAR_RULES_PATH, 'rules v1');
+    const prefs = fakeChannel();
+    const rules = fakeChannel(CALENDAR_RULES_PATH);
+    const a = device(remote);
+    const engine = new SyncEngine(a.db, remote, undefined, [prefs, rules]);
+    await engine.sync();
+    expect(prefs.calls).toEqual(['received prefs v1']);
+    expect(rules.calls).toEqual(['received rules v1']);
+    prefs.pending = 'p';
+    rules.pending = 'r';
+    vi.spyOn(remote, 'write').mockRejectedValue(new ConflictError('x'));
+    vi.spyOn(remote, 'read').mockResolvedValue({ content: 'same', rev: 'same' });
+    await engine.sync();
+    expect(engine.status.pending).toBe(2);
   });
 });
