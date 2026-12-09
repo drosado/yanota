@@ -83,6 +83,30 @@ per browser under Settings → Advanced.
   Edits, tag changes and deletions follow; changes made in Google are not copied back. A meeting's
   page says whether it is in Google Calendar, about to be copied, or waiting for a reconnect.
 
+## AI agents (MCP)
+
+`yanota-mcp` is an [MCP](https://modelcontextprotocol.io) server that gives Claude or another AI
+agent **read-only** access to your notes: `search`, `list_objects`, `read_object` (fields, body and
+backlinks), `list_tasks` and `agenda` (meetings, due tasks and daily notes between two dates). It
+runs on your computer and reads your files straight from Dropbox.
+
+```bash
+npm install && npm run build:mcp           # writes dist-mcp/yanota-mcp.mjs
+node dist-mcp/yanota-mcp.mjs login         # once: open the link, allow access, paste the code
+claude mcp add yanota -- node "$PWD/dist-mcp/yanota-mcp.mjs"   # Claude Code
+```
+
+For Claude Desktop, add the same command under `mcpServers` in its config file (on Windows with
+yanota in WSL: `"command": "wsl.exe", "args": ["node", "/path/to/yanota-mcp.mjs"]`).
+
+- The Dropbox token is stored in `~/.config/yanota/dropbox.json` and a copy of your files in
+  `~/.cache/yanota/`, both readable only by you. `yanota-mcp logout` revokes the token and deletes both.
+- `--dir <folder>` reads a folder instead of Dropbox: the Dropbox desktop app's `Dropbox/Apps/yanota`,
+  or an unzipped export.
+- `--app-url <url>` sets the address used in links to objects (default: the hosted app).
+- An agent reads whatever your notes contain, including text pasted from elsewhere; keep that in
+  mind before letting it act on what it reads.
+
 ## License
 
 yanota — an object-based note-taking app. Copyright (C) 2026 Daniel Rosado.

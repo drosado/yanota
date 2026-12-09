@@ -25,6 +25,7 @@
     "src",
     "e2e",
     "vite.config.ts",
+    "vite.mcp.config.ts",
     "playwright.config.ts"
   ]
 }

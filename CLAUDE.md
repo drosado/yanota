@@ -30,6 +30,7 @@ npm run test:coverage                    # Vitest with v8 coverage
 npm run test:e2e                         # Playwright, headless Chromium; starts the dev server and a /yanota/ production preview itself
 npx playwright test -g "tags"            # e2e by test name
 npm run build                            # typecheck + production bundle in dist/
+npm run build:mcp                        # the MCP server as one Node script, dist-mcp/yanota-mcp.mjs
 ```
 
 There is no ESLint/Prettier and no pre-commit hook: run `npm run typecheck` and the test suites
@@ -92,6 +93,16 @@ one exception is the OAuth redirect helpers in
 `finishDropboxAuth`), which need `window` and `sessionStorage`. UI code lives in
 [src/ui/](src/ui/); app-wide singletons (`db`, `repo`, `syncManager`, Dropbox config) are in
 [src/app.ts](src/app.ts).
+
+### MCP server
+[src/mcp/](src/mcp/) is `yanota-mcp`, a Node program giving AI agents read-only access over MCP
+(stdio). It implements the protocol itself (JSON-RPC, tools only; no SDK) and reuses the core's
+file format and `DropboxStorage`. `Mirror` keeps a local copy of the files through any
+`RemoteStorage` (Dropbox, or `FolderStorage` for `--dir`), downloading only changed files;
+`NoteIndex` answers the tools from that copy. Node-only code (`node:fs`, the CLI in `main.ts`)
+stays in `src/mcp/`, never in `src/core/`. Dropbox sign-in there is PKCE without a redirect URI:
+Dropbox shows a code the user pastes. Tool output is the user's content and reaches the agent
+as data; the server's `instructions` say so.
 
 ### Object model and files
 Types are **schemas as data** in [src/core/types.ts](src/core/types.ts) (`BUILTIN_TYPES`: fields
