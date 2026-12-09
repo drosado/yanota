@@ -1,5 +1,5 @@
 /** A local copy of the files in remote storage, kept current by downloading only what changed. */
-import type { RemoteStorage } from '../core/storage/types';
+import { isUnder, type RemoteStorage } from '../core/storage/types';
 
 export interface MirrorState {
   cursor: string | null;
@@ -39,7 +39,7 @@ export class Mirror {
     // Keyed by lower-case path: Dropbox reports deletions in lower case.
     const prev = new Map(Object.entries(this.state.files).map(([p, f]) => [p.toLowerCase(), { path: p, ...f }]));
     const next = new Map(cs.reset ? [] : prev);
-    for (const path of cs.deleted) next.delete(path.toLowerCase());
+    for (const path of cs.deleted) for (const key of [...next.keys()]) if (isUnder(key, path)) next.delete(key);
     let downloaded = false;
     let failure: unknown;
     for (const e of cs.changed) {

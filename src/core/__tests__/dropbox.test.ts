@@ -163,7 +163,16 @@ describe('DropboxStorage.list', () => {
     expect(await s().list()).toEqual({ changed: [], deleted: [], cursor: 'latest', reset: true });
   });
 
-  it('ignores files that are not Markdown, case-insensitively accepts .MD', async () => {
+  it('a missing app folder whose latest cursor cannot be read lists empty, to start over next time', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(json({ error_summary: 'path/not_found/' }, 409))
+      .mockResolvedValueOnce(json({ error_summary: 'other' }, 500));
+    vi.stubGlobal('fetch', fetch);
+    expect(await s().list()).toEqual({ changed: [], deleted: [], cursor: '', reset: true });
+  });
+
+  it('ignores files that are not Markdown, case-insensitively accepts .MD; reports every deletion', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValueOnce(
@@ -172,13 +181,15 @@ describe('DropboxStorage.list', () => {
             { '.tag': 'file', path_display: '/A.MD', rev: '1' },
             { '.tag': 'file', path_display: '/notes.md.bak', rev: '2' },
             { '.tag': 'deleted', path_lower: '/pic.png' },
+            // A deleted folder is reported as one entry, without its files.
+            { '.tag': 'deleted', path_lower: '/notes' },
           ],
           cursor: 'c',
           has_more: false,
         }),
       ),
     );
-    expect(await s().list()).toMatchObject({ changed: [{ path: 'A.MD', rev: '1' }], deleted: [] });
+    expect(await s().list()).toMatchObject({ changed: [{ path: 'A.MD', rev: '1' }], deleted: ['pic.png', 'notes'] });
   });
 
   it('propagates other API errors', async () => {

@@ -99,6 +99,19 @@ describe('SyncedFile', () => {
     expect(f.unsent).toBe(false);
   });
 
+  it('another account forgets the revision but keeps a value to upload there', () => {
+    const f = file();
+    f.update({ rules: [], fallback: { account: 'a@x', calendar: 'c1', calendarName: 'C1' } });
+    f.uploaded('r1');
+    f.reset();
+    expect(f.rev).toBeNull();
+    expect(f.outgoing()).toMatchObject({ baseRev: null });
+    expect(file().unsent).toBe(false);
+    const empty = file();
+    empty.reset();
+    expect(empty.unsent).toBe(false);
+  });
+
   it('a deleted file is uploaded again; corrupt stored state starts empty', () => {
     const store = memory();
     const f = file(store);
@@ -291,6 +304,31 @@ describe('CalendarPusher', () => {
     await repo.create('meeting', 'Elsewhere', { props: { start: '2026-12-10T09:00' } });
     const p = new CalendarPusher({ db, repo, rules: () => rules, token: () => null, connected: () => false, expired: () => {}, link: (id) => id, timeZone: 'Europe/Lisbon' });
     expect(await p.run()).toEqual({ waiting: [], changed: 0 });
+  });
+
+  it('the event of a deleted meeting is removed once its account is back, not forgotten', async () => {
+    const m = await repo.create('meeting', 'Cancelled', { props: { start: '2026-12-10T09:00' } });
+    await pusher().run();
+    await repo.remove(m.id);
+    google.expired.add('me@gmail.com');
+    expect((await pusher().run()).waiting).toEqual(['me@gmail.com']);
+    expect(google.list()).toEqual(['me@gmail.com/mine: Cancelled']);
+    google.expired.clear();
+    await pusher().run();
+    expect(google.list()).toEqual([]);
+  });
+
+  it('a move whose old calendar cannot be reached waits, keeping the old event, so nothing is left behind', async () => {
+    const m = await repo.create('meeting', 'Moving', { props: { start: '2026-12-10T09:00' } });
+    await pusher().run();
+    await repo.update(m.id, { props: { tags: ['tag-work'] } });
+    google.expired.add('me@gmail.com');
+    await pusher().run();
+    expect(google.list()).toEqual(['me@gmail.com/mine: Moving']);
+    expect((await repo.get(m.id))!.props.gcalAccount).toBe('me@gmail.com');
+    google.expired.clear();
+    await pusher().run();
+    expect(google.list()).toEqual(['me@work.example/team: Moving']);
   });
 
   it('the hash changes with what Google would show, not with sync bookkeeping', () => {

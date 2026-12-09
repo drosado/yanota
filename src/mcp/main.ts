@@ -7,52 +7,19 @@
  *
  * Options: --app-url <url> (links to objects), --app-key <key> (Dropbox app; also YANOTA_DROPBOX_APP_KEY).
  */
-import { chmodSync, mkdirSync, statSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { rmSync, statSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { BUILTIN_DROPBOX_APP_KEY } from '../config';
-import { DropboxStorage, type DropboxTokens, type TokenStore } from '../core/storage/dropbox';
+import { DropboxStorage } from '../core/storage/dropbox';
 import { finishDropboxLogin, startDropboxLogin } from './dropboxLogin';
+import { cachePath, fileMirrorStore, fileTokenStore, tokenPath as tokenPathFor } from './files';
 import { FolderStorage } from './folderStorage';
-import { Mirror, type MirrorState, type MirrorStore } from './mirror';
+import { Mirror, type MirrorStore } from './mirror';
 import { liveIndex, yanotaServer } from './server';
 
 const VERSION = '0.1.0';
 const DEFAULT_APP_URL = 'https://drosado.github.io/yanota/';
-
-const configDir = () => join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'yanota');
-const cacheDir = () => join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'yanota');
-
-function readJson<T>(path: string): T | null {
-  try {
-    return JSON.parse(readFileSync(path, 'utf8')) as T;
-  } catch {
-    return null;
-  }
-}
-
-/** Writes `data` readable by the user only (the token, and note contents in the cache). */
-function writePrivate(path: string, data: string) {
-  const dir = join(path, '..');
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const tmp = `${path}.${process.pid}.tmp`;
-  writeFileSync(tmp, data, { mode: 0o600 });
-  chmodSync(tmp, 0o600);
-  renameSync(tmp, path);
-}
-
-function fileTokenStore(path: string): TokenStore {
-  return {
-    load: () => readJson<DropboxTokens>(path),
-    save: (t) => (t ? writePrivate(path, JSON.stringify(t)) : rmSync(path, { force: true })),
-  };
-}
-
-function fileMirrorStore(path: string): MirrorStore {
-  return { load: () => readJson<MirrorState>(path), save: (s) => writePrivate(path, JSON.stringify(s)) };
-}
 
 const memoryMirrorStore = (): MirrorStore => ({ load: () => null, save: () => {} });
 
@@ -62,8 +29,7 @@ async function main() {
     options: { dir: { type: 'string' }, 'app-url': { type: 'string' }, 'app-key': { type: 'string' }, help: { type: 'boolean', short: 'h' } },
   });
   const appKey = values['app-key'] || process.env.YANOTA_DROPBOX_APP_KEY || BUILTIN_DROPBOX_APP_KEY;
-  // A refresh token works only with the app key it was issued to.
-  const tokenPath = join(configDir(), appKey === BUILTIN_DROPBOX_APP_KEY ? 'dropbox.json' : `dropbox-${appKey}.json`);
+  const tokenPath = tokenPathFor(appKey);
   const tokens = fileTokenStore(tokenPath);
   const command = positionals[0];
 
@@ -80,14 +46,14 @@ async function main() {
     const next = await finishDropboxLogin(appKey, login, code);
     if (tokens.load()) await new DropboxStorage(appKey, tokens).revoke().catch(() => {});
     tokens.save(next);
-    rmSync(join(cacheDir(), `dropbox-${appKey}.json`), { force: true });
+    rmSync(cachePath(appKey), { force: true });
     process.stdout.write(`Connected. The token is in ${tokenPath}.\n`);
     return;
   }
   if (command === 'logout') {
     if (tokens.load()) await new DropboxStorage(appKey, tokens).revoke().catch(() => {});
     tokens.save(null);
-    rmSync(join(cacheDir(), `dropbox-${appKey}.json`), { force: true });
+    rmSync(cachePath(appKey), { force: true });
     process.stdout.write('Disconnected from Dropbox.\n');
     return;
   }
@@ -96,7 +62,7 @@ async function main() {
 
   const mirror = values.dir
     ? new Mirror(new FolderStorage(values.dir), memoryMirrorStore())
-    : new Mirror(new DropboxStorage(appKey, tokens), fileMirrorStore(join(cacheDir(), `dropbox-${appKey}.json`)));
+    : new Mirror(new DropboxStorage(appKey, tokens), fileMirrorStore(cachePath(appKey)));
   const index = liveIndex(mirror, {
     loginHint: values.dir ? '' : 'Run `yanota-mcp login` in a terminal to connect Dropbox',
     log: (msg) => process.stderr.write(msg + '\n'),

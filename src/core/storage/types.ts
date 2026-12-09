@@ -12,11 +12,19 @@ export interface RemoteEntry {
 
 export interface ChangeSet {
   changed: RemoteEntry[];
+  /** Deleted files and folders: a deleted folder stands for everything under it. */
   deleted: string[];
   /** Pass back into list() to get only later changes. */
   cursor: string;
   /** True when this is a full listing (first sync or cursor expired). */
   reset: boolean;
+}
+
+/** Whether `path` is `deleted` or lies under it (compared lower-cased). */
+export function isUnder(path: string, deleted: string): boolean {
+  const p = path.toLowerCase();
+  const d = deleted.toLowerCase();
+  return p === d || p.startsWith(d + '/');
 }
 
 export class ConflictError extends Error {
@@ -35,7 +43,7 @@ export class AuthError extends Error {
 
 export interface RemoteStorage {
   readonly kind: string;
-  /** Full listing when cursor is undefined, else changes since cursor. Only *.md files. */
+  /** Full listing when cursor is undefined, else changes since cursor. `changed` has only *.md files. */
   list(cursor?: string): Promise<ChangeSet>;
   read(path: string): Promise<{ content: string; rev: string }>;
   /**

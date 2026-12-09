@@ -2,7 +2,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { db, getDropboxAppKey, repo, setDropboxAppKey, syncManager, tokenStore } from '../../app';
+import { calendarRules, db, getDropboxAppKey, repo, setDropboxAppKey, syncManager, tokenStore } from '../../app';
 import { BUILTIN_DROPBOX_APP_KEY, sourceUrl } from '../../config';
 import { finishDropboxAuth, startDropboxAuth, type TokenStore } from '../../core/storage/dropbox';
 import type { MemoryStorage } from '../../core/storage/memory';
@@ -143,6 +143,15 @@ describe('SyncManager', () => {
     window.dispatchEvent(new Event('focus'));
     window.dispatchEvent(new Event('online'));
     expect(syncNow).toHaveBeenCalledTimes(2);
+  });
+
+  it('init follows calendar rules changed in another tab', () => {
+    syncManager.init();
+    const reload = vi.spyOn(calendarRules, 'reload');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'yanota.preferences' }));
+    expect(reload).not.toHaveBeenCalled();
+    window.dispatchEvent(new StorageEvent('storage', { key: 'yanota.calendar.rules' }));
+    expect(reload).toHaveBeenCalled();
   });
 
   it('the sidebar reflects the live status', async () => {

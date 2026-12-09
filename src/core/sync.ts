@@ -12,7 +12,7 @@ import { parseObject, serializeObject } from './markdown';
 import { RESERVED_PATHS } from './preferencesFile';
 import { withoutPushState } from './calendarPush';
 import { isEmptyDaily } from './repo';
-import { AuthError, ConflictError, type RemoteStorage } from './storage/types';
+import { AuthError, ConflictError, isUnder, type RemoteStorage } from './storage/types';
 import type { YObject } from './types';
 
 export type SyncState = 'idle' | 'syncing' | 'error' | 'unauthorized';
@@ -152,7 +152,7 @@ export class SyncEngine {
         const { content, rev } = await this.remote.read(entry.path);
         channel.received(content, rev);
       }
-      if (cs.deleted.some(mine) || (cs.reset && channel.rev && !cs.changed.some((e) => mine(e.path)))) channel.removed();
+      if (cs.deleted.some((d) => isUnder(channel.path, d)) || (cs.reset && channel.rev && !cs.changed.some((e) => mine(e.path)))) channel.removed();
     }
     cs.changed = cs.changed.filter((e) => !reserved(e.path));
     cs.deleted = cs.deleted.filter((p) => !reserved(p));
@@ -181,13 +181,15 @@ export class SyncEngine {
     }
 
     for (const path of cs.deleted) {
-      const local = await this.db.objects.where('pathKey').equals(path.toLowerCase()).first();
-      if (!local) continue;
-      if (local.dirty && !local.deleted) {
-        // Edited here, deleted there: keep the edit, it will be re-created remotely.
-        await this.db.objects.update(local.id, { remoteRev: null });
-      } else {
-        await this.db.objects.delete(local.id);
+      const key = path.toLowerCase();
+      const affected = await this.db.objects.where('pathKey').equals(key).or('pathKey').startsWith(key + '/').toArray();
+      for (const local of affected) {
+        if (local.dirty && !local.deleted) {
+          // Edited here, deleted there: keep the edit, it will be re-created remotely.
+          await this.db.objects.update(local.id, { remoteRev: null });
+        } else {
+          await this.db.objects.delete(local.id);
+        }
       }
     }
 
