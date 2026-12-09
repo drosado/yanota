@@ -200,6 +200,14 @@ refresh token), so an account needs a new sign-in after that; [src/core/google.t
 talks to Google over plain HTTP and the sign-in runs in a popup, with no Google script on the page.
 Several accounts can be connected at once (`src/ui/googleAccounts.ts`).
 
+Meetings are pushed to Google Calendar one way by `CalendarPusher`
+([src/core/calendarPush.ts](src/core/calendarPush.ts)): the calendar comes from the tag rules in
+`.yanota/calendar.md` (a `SyncedFile`, [src/core/syncedFile.ts](src/core/syncedFile.ts), synced like
+the appearance file). Where a meeting was pushed is stored in its hidden front-matter fields
+`gcalAccount`, `gcalCalendar`, `gcalEventId` and `gcalHash`, so every device knows the event; a
+per-device list in `meta` (`gcal.pushed`) lets a deleted meeting's event be removed. Meetings for an
+account without a valid token wait until it is reconnected.
+
 Security rules for this code:
 - Production builds carry a Content-Security-Policy (`CSP` in [vite.config.ts](vite.config.ts)):
   scripts only from the origin, network only to the origin and the Dropbox and Google API hosts. A

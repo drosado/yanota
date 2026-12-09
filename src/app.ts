@@ -4,11 +4,19 @@ import { BUILTIN_DROPBOX_APP_KEY } from './config';
 import { createDb } from './core/db';
 import { Repo } from './core/repo';
 import { DropboxStorage, type DropboxTokens, type TokenStore } from './core/storage/dropbox';
+import { calendarRulesFormat } from './core/calendarRules';
+import { SyncedFile } from './core/syncedFile';
 import { SyncEngine, type SyncStatus } from './core/sync';
 import { preferencesChannel, preferencesSync } from './ui/preferences';
 
 export const db = createDb('yanota');
 export const repo = new Repo(db);
+
+/** The tag → Google calendar rules, shared by all devices through `.yanota/calendar.md`. */
+export const calendarRules = new SyncedFile(calendarRulesFormat, {
+  load: () => localStorage.getItem('yanota.calendar.rules'),
+  save: (json) => localStorage.setItem('yanota.calendar.rules', json),
+});
 
 // ---------------------------------------------------------------- Dropbox config
 
@@ -94,7 +102,7 @@ class SyncManager {
       return;
     }
     this.appKey = key;
-    this.engine = new SyncEngine(db, new DropboxStorage(key, tokenStore), undefined, preferencesChannel);
+    this.engine = new SyncEngine(db, new DropboxStorage(key, tokenStore), undefined, [preferencesChannel, calendarRules]);
     this.unsub = this.engine.subscribe((s) => this.emit({ ...s, connected: true }));
     this.syncNow();
   }
@@ -125,6 +133,8 @@ class SyncManager {
 
   init() {
     preferencesSync.onChange(() => this.schedule());
+    calendarRules.subscribe(() => calendarRules.unsent && this.schedule());
+    window.addEventListener('storage', (e) => e.key === 'yanota.calendar.rules' && calendarRules.reload());
     this.connect();
     repo.onChange(() => this.schedule());
     setInterval(() => this.syncNow(), 30_000);

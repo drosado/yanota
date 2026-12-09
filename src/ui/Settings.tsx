@@ -16,6 +16,7 @@ import { exportFileName, exportFiles, exportZip } from '../core/export';
 import { startDropboxAuth } from '../core/storage/dropbox';
 import { Appearance } from './Appearance';
 import { downloadFile } from './download';
+import { CalendarSettings } from './CalendarSettings';
 import { GoogleSettings } from './GoogleSettings';
 
 export function Settings() {
@@ -115,6 +116,8 @@ export function Settings() {
       </section>
 
       <GoogleSettings />
+
+      <CalendarSettings />
 
       <About />
     </div>

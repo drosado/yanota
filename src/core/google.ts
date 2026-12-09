@@ -59,20 +59,30 @@ export function parseGoogleRedirect(fragment: string, expectedState: string, now
   return { accessToken, expiresAt: now + expiresIn * 1000 };
 }
 
+/** A failed Google API call other than 401. */
+export class GoogleHttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 /** Calls to Google's APIs with one access token. A 401 throws `AuthError` (token expired or revoked). */
 export class GoogleApi {
   constructor(private token: string) {}
 
-  private async call<T>(url: string, init: RequestInit = {}): Promise<T> {
+  protected async request<T>(url: string, init: RequestInit = {}): Promise<T> {
     const res = await fetch(url, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), Authorization: `Bearer ${this.token}` } });
     if (res.status === 401) throw new AuthError('Google access expired; reconnect the account');
-    if (!res.ok) throw new Error(`Google API ${res.status}: ${await res.text()}`);
-    return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
+    if (!res.ok) throw new GoogleHttpError(res.status, `Google API ${res.status}: ${await res.text()}`);
+    return res.status === 204 || res.headers.get('Content-Length') === '0' ? (undefined as T) : ((await res.json()) as T);
   }
 
   /** The signed-in account's email address. */
   async email(): Promise<string> {
-    const j = await this.call<{ email?: string }>('https://openidconnect.googleapis.com/v1/userinfo');
+    const j = await this.request<{ email?: string }>('https://openidconnect.googleapis.com/v1/userinfo');
     if (!j.email) throw new Error('Google did not return the account email');
     return j.email;
   }
@@ -85,13 +95,64 @@ export class GoogleApi {
       const url = new URL('https://www.googleapis.com/calendar/v3/users/me/calendarList');
       url.searchParams.set('minAccessRole', 'writer');
       if (pageToken) url.searchParams.set('pageToken', pageToken);
-      const j = await this.call<{ items?: { id: string; summary?: string; summaryOverride?: string; primary?: boolean }[]; nextPageToken?: string }>(
+      const j = await this.request<{ items?: { id: string; summary?: string; summaryOverride?: string; primary?: boolean }[]; nextPageToken?: string }>(
         url.toString(),
       );
       for (const c of j.items ?? []) out.push({ id: c.id, name: c.summaryOverride || c.summary || c.id, primary: !!c.primary });
       pageToken = j.nextPageToken;
     } while (pageToken);
     return out.sort((a, b) => Number(b.primary) - Number(a.primary) || a.name.localeCompare(b.name));
+  }
+}
+
+/** The parts of a Google Calendar event yanota writes. */
+export interface GoogleEvent {
+  /** Chosen by the client on insert: base32hex characters (0-9, a-v), 5 to 1024 of them. */
+  id?: string;
+  /** `confirmed` also restores an event Google keeps as cancelled after a delete. */
+  status: 'confirmed';
+  summary: string;
+  description: string;
+  location?: string;
+  start: { date: string } | { dateTime: string; timeZone: string };
+  end: { date: string } | { dateTime: string; timeZone: string };
+  extendedProperties: { private: { yanotaId: string } };
+}
+
+/** The event no longer exists (deleted in Google Calendar, or the calendar is gone). */
+export class GoogleNotFoundError extends Error {}
+
+export class GoogleCalendarApi extends GoogleApi {
+  private eventsUrl(calendar: string, id?: string) {
+    return `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendar)}/events${id ? '/' + encodeURIComponent(id) : ''}`;
+  }
+
+  private async send<T>(url: string, method: string, body?: unknown): Promise<T> {
+    try {
+      return await this.request<T>(url, { method, ...(body ? { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } } : {}) });
+    } catch (e) {
+      if (e instanceof GoogleHttpError && (e.status === 404 || e.status === 410)) throw new GoogleNotFoundError(e.message);
+      throw e;
+    }
+  }
+
+  /** Creates the event; returns its id. @throws GoogleHttpError 409 when `event.id` is taken in this calendar (also by a deleted event). */
+  async insertEvent(calendar: string, event: GoogleEvent): Promise<string> {
+    return (await this.send<{ id: string }>(this.eventsUrl(calendar), 'POST', event)).id;
+  }
+
+  /** Replaces the event. @throws GoogleNotFoundError when it no longer exists. */
+  async updateEvent(calendar: string, id: string, event: GoogleEvent): Promise<void> {
+    await this.send(this.eventsUrl(calendar, id), 'PUT', event);
+  }
+
+  /** Deletes the event; one that is already gone counts as deleted. */
+  async deleteEvent(calendar: string, id: string): Promise<void> {
+    try {
+      await this.send(this.eventsUrl(calendar, id), 'DELETE');
+    } catch (e) {
+      if (!(e instanceof GoogleNotFoundError)) throw e;
+    }
   }
 }
 

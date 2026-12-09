@@ -7,7 +7,8 @@ import { DEFAULT_PREFERENCES, normalizePreferences, SYNCED_KEYS, syncedPart, typ
 
 export const PREFERENCES_PATH = '.yanota/preferences.md';
 /** Remote files that belong to yanota itself and are never objects (lower case). */
-export const RESERVED_PATHS: readonly string[] = [PREFERENCES_PATH];
+export const CALENDAR_RULES_PATH = '.yanota/calendar.md';
+export const RESERVED_PATHS: readonly string[] = [PREFERENCES_PATH, CALENDAR_RULES_PATH];
 
 const NOTE = "yanota's appearance preferences, shared by the devices that have\n\"Sync appearance across devices\" turned on. Edit them in yanota (Settings → Appearance).\n";
 
