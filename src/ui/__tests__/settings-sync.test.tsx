@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, getDropboxAppKey, repo, setDropboxAppKey, syncManager, tokenStore } from '../../app';
@@ -197,8 +197,9 @@ describe('Settings page', () => {
     const user = userEvent.setup();
     renderAt('/settings');
     await user.click(await screen.findByText('Advanced: use your own Dropbox app'));
-    expect(screen.getByText(`${window.location.origin}/auth/dropbox`)).toBeInTheDocument(); // redirect URI to register
-    const save = screen.getByRole('button', { name: 'Save' });
+    const advanced = within(screen.getByText('Advanced: use your own Dropbox app').closest('details')!);
+    expect(advanced.getByText(`${window.location.origin}/auth/dropbox`)).toBeInTheDocument(); // redirect URI to register
+    const save = advanced.getByRole('button', { name: 'Save' });
     expect(save).toBeDisabled();
     await user.type(screen.getByRole('textbox', { name: 'Your Dropbox app key' }), '  mykey ');
     await user.click(save);

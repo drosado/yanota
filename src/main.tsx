@@ -8,9 +8,12 @@ import { preferences } from './ui/preferences';
 import './ui/styles.css';
 
 preferences.init(); // before the first render
-syncManager.init();
-// Remove empty daily notes, except the one this page load opens.
-void repo.removeEmptyDailies(routeOf(window.location.pathname).replace(/^\/o\//, ''));
+// The Google sign-in window closes itself right away: a sync started there could be cut off mid-push.
+if (routeOf(window.location.pathname) !== '/auth/google') {
+  syncManager.init();
+  // Remove empty daily notes, except the one this page load opens.
+  void repo.removeEmptyDailies(routeOf(window.location.pathname).replace(/^\/o\//, ''));
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

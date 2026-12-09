@@ -37,7 +37,7 @@ export const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self' https://api.dropboxapi.com https://content.dropboxapi.com",
+  "connect-src 'self' https://api.dropboxapi.com https://content.dropboxapi.com https://www.googleapis.com https://openidconnect.googleapis.com https://oauth2.googleapis.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

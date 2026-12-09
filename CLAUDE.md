@@ -192,13 +192,23 @@ and a browser can override it under Settings → Advanced (`localStorage`). The 
 be registered in the Dropbox app exactly, so open the dev server as `localhost:5173`, not
 `127.0.0.1`.
 
+Google accounts (calendars) also need no secret, but yanota ships no Google client ID (the owner's
+decision): each browser pastes its own under Settings → Google accounts, or a build sets
+`VITE_GOOGLE_CLIENT_ID`; never add one to the source. Redirect URI
+`<origin><base>auth/google`. Google gives a browser app only access tokens (about an hour, no
+refresh token), so an account needs a new sign-in after that; [src/core/google.ts](src/core/google.ts)
+talks to Google over plain HTTP and the sign-in runs in a popup, with no Google script on the page.
+Several accounts can be connected at once (`src/ui/googleAccounts.ts`).
+
 Security rules for this code:
 - Production builds carry a Content-Security-Policy (`CSP` in [vite.config.ts](vite.config.ts)):
-  scripts only from the origin, network only to the origin and Dropbox's API hosts. A new external
-  service (e.g. Google) must be added to `connect-src` deliberately; never add `'unsafe-eval'` or
-  inline scripts. `index.html` sets `referrer` to `no-referrer`.
+  scripts only from the origin, network only to the origin and the Dropbox and Google API hosts. A
+  new external service must be added to `connect-src` deliberately; never add `'unsafe-eval'`,
+  inline scripts or third-party scripts (such as Google's sign-in library). `index.html` sets `referrer` to `no-referrer`.
 - Tokens are in `localStorage`, readable by any script on the origin; the CSP is what keeps foreign
-  scripts out. Disconnect revokes the token at Dropbox, and reconnecting revokes the previous one.
+  scripts out. Disconnect revokes the token at Dropbox or Google, and reconnecting Dropbox revokes
+  the previous one. The Google sign-in reply is accepted only with the `state` of the sign-in
+  that requested it.
 - The sync engine records the storage account (`RemoteStorage.accountId`, for Dropbox the app key
   and the account, since each app has its own folder); when a different account or app connects, local objects are uploaded to it as new instead of being matched against its
   listing (which would read as "everything was deleted").
@@ -206,8 +216,9 @@ Security rules for this code:
   would replace the fields object's prototype; every other key is kept, per the file contract), and the editor neutralizes dangerous link
   schemes and raw HTML ([src/ui/__tests__/security.test.tsx](src/ui/__tests__/security.test.tsx)).
 
-Tests never reach Dropbox: unit tests mock `fetch`, and e2e tests intercept the Dropbox endpoints
-with `FakeDropbox`.
+Tests never reach Dropbox or Google: unit tests mock `fetch`, and e2e tests intercept their
+endpoints with `FakeDropbox` and `FakeGoogle` ([e2e/fake-google.ts](e2e/fake-google.ts), which also
+plays the sign-in page).
 
 ## Tests
 

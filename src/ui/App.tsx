@@ -4,6 +4,7 @@ import { todayISO } from '../core/repo';
 import { dailyId } from '../core/types';
 import { CalendarView } from './CalendarView';
 import { DropboxCallback } from './DropboxCallback';
+import { GoogleCallback } from './GoogleCallback';
 import { ObjectPage } from './ObjectPage';
 import { ObjectPicker } from './ObjectPicker';
 import { Settings } from './Settings';
@@ -40,6 +41,7 @@ export function App() {
           <Route path="/graph" element={<Suspense fallback={null}><GraphView /></Suspense>} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/auth/dropbox" element={<DropboxCallback />} />
+          <Route path="/auth/google" element={<GoogleCallback />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
