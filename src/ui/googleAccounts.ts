@@ -1,7 +1,6 @@
 /** Connected Google accounts (per browser), and connecting one through a sign-in window. */
 import { useSyncExternalStore } from 'react';
 import { appUrl } from '../app';
-import { BUILTIN_GOOGLE_CLIENT_ID } from '../config';
 import { GoogleApi, googleAuthUrl, parseGoogleRedirect, revokeGoogleToken } from '../core/google';
 
 export interface GoogleAccount {
@@ -18,9 +17,9 @@ export const GOOGLE_AUTH_CHANNEL = 'yanota.google.auth';
 
 export const googleRedirectUri = () => appUrl('/auth/google');
 
-/** The client ID this build was made with (VITE_GOOGLE_CLIENT_ID) or yanota's own; may be empty. */
+/** The client ID a build was made with (VITE_GOOGLE_CLIENT_ID); yanota ships none, so usually empty. */
 export function buildGoogleClientId(): string {
-  return (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) || BUILTIN_GOOGLE_CLIENT_ID;
+  return (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ?? '';
 }
 
 /** Per-browser override (Settings → Google → Advanced); empty when not set. */

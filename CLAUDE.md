@@ -192,8 +192,9 @@ and a browser can override it under Settings → Advanced (`localStorage`). The 
 be registered in the Dropbox app exactly, so open the dev server as `localhost:5173`, not
 `127.0.0.1`.
 
-Google accounts (calendars) work the same way without a secret: a public OAuth client ID
-(`BUILTIN_GOOGLE_CLIENT_ID`, `VITE_GOOGLE_CLIENT_ID`, or Settings → Google → Advanced), redirect URI
+Google accounts (calendars) also need no secret, but yanota ships no Google client ID (the owner's
+decision): each browser pastes its own under Settings → Google accounts, or a build sets
+`VITE_GOOGLE_CLIENT_ID`; never add one to the source. Redirect URI
 `<origin><base>auth/google`. Google gives a browser app only access tokens (about an hour, no
 refresh token), so an account needs a new sign-in after that; [src/core/google.ts](src/core/google.ts)
 talks to Google over plain HTTP and the sign-in runs in a popup, with no Google script on the page.

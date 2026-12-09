@@ -141,10 +141,10 @@ describe('Google accounts', () => {
 });
 
 describe('Settings → Google accounts', () => {
-  it('without a client ID, says Google is not set up and offers the Advanced field', async () => {
+  it('without a client ID, asks for one and offers the field', async () => {
     setGoogleClientId('');
     renderAt('/settings');
-    expect(await screen.findByText(/Google is not set up in this build/)).toBeInTheDocument();
+    expect(await screen.findByText(/To connect Google, add your own OAuth client ID/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Connect a Google account/ })).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Your Google client ID' })).toBeInTheDocument();
   });

@@ -47,7 +47,9 @@ export function GoogleSettings() {
         browser app access for about an hour at a time; after that, an account needs <b>Reconnect</b> (usually one click).
       </p>
       {!clientId ? (
-        <p className="muted">Google is not set up in this build yet: add a client ID under Advanced below.</p>
+        <p className="muted">
+          To connect Google, add your own OAuth client ID under <b>Google OAuth client ID</b> below (once per browser).
+        </p>
       ) : (
         <>
           {accounts.length > 0 && (
@@ -142,9 +144,9 @@ function AdvancedGoogle({ onChange }: { onChange: () => void }) {
   const builtin = buildGoogleClientId();
   return (
     <details className="help">
-      <summary>Advanced: use your own Google OAuth client</summary>
+      <summary>Google OAuth client ID</summary>
       <p className="muted">
-        Needed if you run your own copy of yanota{builtin ? '' : ', or while this build has no client ID'}. In the Google Cloud
+        yanota has no Google client of its own: each browser uses a client ID you create. In the Google Cloud
         console: enable the <b>Google Calendar API</b>, configure the OAuth consent screen, then create an <b>OAuth client ID</b> of type{' '}
         <b>Web application</b> with this site&apos;s origin as an authorized JavaScript origin and <code>{googleRedirectUri()}</code> as
         an authorized redirect URI. Paste the client ID below (no client secret is needed).
@@ -154,7 +156,7 @@ function AdvancedGoogle({ onChange }: { onChange: () => void }) {
         <button onClick={() => save(id)} disabled={id.trim() === saved}>
           Save
         </button>
-        {saved && <button onClick={() => save('')}>{builtin ? 'Use yanota’s client' : 'Remove'}</button>}
+        {saved && <button onClick={() => save('')}>{builtin ? 'Use this build’s client' : 'Remove'}</button>}
       </div>
     </details>
   );
