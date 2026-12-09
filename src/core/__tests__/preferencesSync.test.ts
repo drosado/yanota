@@ -172,6 +172,16 @@ describe('SyncEngine settings channel', () => {
     expect(ch.calls.at(-1)).toBe('removed');
   });
 
+  it('tells the channel when the folder holding its file is deleted', async () => {
+    remote.externalWrite(PREFERENCES_PATH, 'v1');
+    const ch = fakeChannel();
+    const engine = new SyncEngine(device(remote).db, remote, undefined, ch);
+    await engine.sync();
+    remote.removeFolder('.yanota');
+    await engine.pull();
+    expect(ch.calls).toEqual(['received v1', 'removed']);
+  });
+
   it('resets the channel when another account connects', async () => {
     const accountA = new MemoryStorage('A');
     accountA.externalWrite(PREFERENCES_PATH, 'from A');

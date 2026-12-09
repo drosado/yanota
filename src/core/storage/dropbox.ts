@@ -176,9 +176,9 @@ export class DropboxStorage implements RemoteStorage {
     for (;;) {
       for (const e of page.entries) {
         const p = stripSlash(e.path_display ?? e.path_lower ?? '');
-        if (!p.toLowerCase().endsWith('.md')) continue;
-        if (e['.tag'] === 'file') changed.push({ path: p, rev: e.rev! });
-        else if (e['.tag'] === 'deleted') deleted.push(p);
+        // A deleted entry does not say whether it was a file or a folder; a deleted folder is one entry.
+        if (e['.tag'] === 'deleted') deleted.push(p);
+        else if (e['.tag'] === 'file' && p.toLowerCase().endsWith('.md')) changed.push({ path: p, rev: e.rev! });
       }
       if (!page.has_more) break;
       page = await this.rpc<Page>('files/list_folder/continue', { cursor: page.cursor });

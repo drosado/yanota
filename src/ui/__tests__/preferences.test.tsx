@@ -3,7 +3,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PREFERENCES, FONTS } from '../../core/preferences';
-import { applyPreferences, loadPreferences, preferences } from '../preferences';
+import { applyPreferences, loadPreferences, preferences, preferencesSync } from '../preferences';
 import { renderAt, resetDb } from './helpers';
 
 const root = document.documentElement;
@@ -81,6 +81,20 @@ describe('preferences store', () => {
     setSystemDark(true);
     expect(listener).toHaveBeenCalled();
     expect(preferences.get()).not.toBe(before);
+    off();
+  });
+
+  it('follows appearance and sync changes made in another tab', () => {
+    preferences.init();
+    const onSync = vi.fn();
+    const off = preferencesSync.subscribe(onSync);
+    localStorage.setItem('yanota.preferences', JSON.stringify({ ...DEFAULT_PREFERENCES, palette: 'nord' }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'yanota.preferences' }));
+    expect(root.dataset.palette).toBe('nord');
+    localStorage.setItem('yanota.preferences.sync', JSON.stringify({ enabled: true, rev: null, remote: null, dirty: false, localUpdated: null }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'yanota.preferences.sync' }));
+    expect(preferencesSync.get().enabled).toBe(true);
+    expect(onSync).toHaveBeenCalled();
     off();
   });
 

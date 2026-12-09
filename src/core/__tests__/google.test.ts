@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GOOGLE_SCOPES, GoogleApi, googleAuthUrl, parseGoogleRedirect, revokeGoogleToken } from '../google';
+import { GOOGLE_SCOPES, GoogleApi, googleAuthUrl, GoogleCalendarApi, GoogleNotFoundError, parseGoogleRedirect, revokeGoogleToken } from '../google';
 import { AuthError } from '../storage/types';
 
 const SCOPE = GOOGLE_SCOPES.join(' ');
@@ -97,6 +97,24 @@ describe('GoogleApi', () => {
     const e = await new GoogleApi('tok').calendars().catch((x: unknown) => x);
     expect(e).toBeInstanceOf(Error);
     expect(e).not.toBeInstanceOf(AuthError);
+  });
+
+  it('fails when Google returns no email', async () => {
+    mockFetch(() => json({ sub: '1' }));
+    await expect(new GoogleApi('tok').email()).rejects.toThrow('Google did not return the account email');
+  });
+
+  it('a calendar event that is gone is GoogleNotFoundError on update; delete counts it as deleted, other failures throw', async () => {
+    let status = 404;
+    mockFetch(() => json({}, status));
+    const api = new GoogleCalendarApi('tok');
+    const event = { status: 'confirmed' as const, summary: 's', description: '', start: { date: '2026-12-10' }, end: { date: '2026-12-11' }, extendedProperties: { private: { yanotaId: 'm' } } };
+    await expect(api.updateEvent('c', 'e', event)).rejects.toBeInstanceOf(GoogleNotFoundError);
+    await expect(api.deleteEvent('c', 'e')).resolves.toBeUndefined();
+    status = 410;
+    await expect(api.deleteEvent('c', 'e')).resolves.toBeUndefined();
+    status = 500;
+    await expect(api.deleteEvent('c', 'e')).rejects.toThrow('Google API 500');
   });
 
   it('revokes a token at Google', async () => {

@@ -68,6 +68,13 @@ export class MemoryStorage implements RemoteStorage {
     this.record(path, true);
   }
 
+  /** Deletes a folder the way Dropbox reports it: one deleted entry for the folder, none for its files. */
+  removeFolder(folder: string) {
+    const prefix = folder.toLowerCase() + '/';
+    for (const path of [...this.files.keys()]) if (path.toLowerCase().startsWith(prefix)) this.files.delete(path);
+    this.record(folder, true);
+  }
+
   /** Simulate an edit made on another device. */
   externalWrite(path: string, content: string) {
     const rev = `r${this.seq + 1}`;

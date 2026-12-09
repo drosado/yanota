@@ -149,6 +149,9 @@ reset), then push dirty rows with optimistic concurrency. When both sides change
 wins and the remote version is kept as a "(conflicted copy …)" object; nothing is dropped.
 
 - Remote paths are compared lower-cased (`pathKey`): Dropbox reports deletions in lower case.
+- `ChangeSet.deleted` holds deleted folders as well as files: Dropbox reports a deleted folder as one
+  entry, without its files, so a deletion applies to everything under that path (`isUnder`).
+  `MemoryStorage.removeFolder` simulates it.
 - yanota's own files in storage (`RESERVED_PATHS`, so far `.yanota/preferences.md`) are never
   objects. The synced appearance preferences reach the engine through a `SettingsChannel`; the
   newer change (`updated`) wins, with no conflicted copy.

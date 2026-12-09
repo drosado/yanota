@@ -51,6 +51,18 @@ describe('Mirror', () => {
     expect(mirror.files()).toEqual([]);
   });
 
+  it('a deleted folder removes every file under it, and only those', async () => {
+    const remote = new MemoryStorage();
+    await remote.write('notes/a.md', 'A', null);
+    await remote.write('notes/sub/b.md', 'B', null);
+    await remote.write('notes-old/c.md', 'C', null);
+    const mirror = new Mirror(remote, memoryStore());
+    await mirror.refresh();
+    remote.removeFolder('Notes');
+    expect(await mirror.refresh()).toBe(true);
+    expect(mirror.files()).toEqual([['notes-old/c.md', 'C']]);
+  });
+
   it('on a full listing drops files no longer listed and keeps unchanged ones without downloading', async () => {
     const remote = new MemoryStorage();
     await remote.write('notes/a.md', 'A', null);

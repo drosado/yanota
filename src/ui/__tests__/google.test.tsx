@@ -149,6 +149,22 @@ describe('Settings → Google accounts', () => {
     expect(screen.getByRole('textbox', { name: 'Your Google client ID' })).toBeInTheDocument();
   });
 
+  it('saving a client ID enables connecting; removing it asks for one again', async () => {
+    setGoogleClientId('');
+    const user = userEvent.setup();
+    renderAt('/settings');
+    const field = await screen.findByRole('textbox', { name: 'Your Google client ID' });
+    const row = within(field.closest('.row') as HTMLElement);
+    await user.type(field, '  mine.apps.googleusercontent.com ');
+    await user.click(row.getByRole('button', { name: 'Save' }));
+    expect(localStorage.getItem('yanota.google.clientId')).toBe('mine.apps.googleusercontent.com');
+    expect(await screen.findByRole('button', { name: 'Connect a Google account' })).toBeInTheDocument();
+    expect(row.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await user.click(row.getByRole('button', { name: 'Remove' }));
+    expect(localStorage.getItem('yanota.google.clientId')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Connect a Google account' })).not.toBeInTheDocument();
+  });
+
   it('connects two accounts, lists an account’s calendars, and disconnects', async () => {
     fakeGoogleApi();
     const urls = fakeSignInWindow(() => (urls.length === 1 ? 'me@gmail.com' : 'me@work.example'));

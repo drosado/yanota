@@ -68,6 +68,22 @@ describe('deletions crossing edits', () => {
     expect(await a.db.objects.count()).toBe(0);
   });
 
+  it('a folder deleted remotely removes the objects in it, keeps unsynced edits, and leaves similar folders alone', async () => {
+    const a = device(remote);
+    const kept = await a.repo.create('note', 'edited here');
+    const gone = await a.repo.create('note', 'gone');
+    await a.sync.sync();
+    remote.externalWrite('notes-old/x.md', file('x', 'note', 'other folder'));
+    await a.sync.sync();
+    await a.repo.update(kept.id, { body: 'keep me' });
+    remote.removeFolder('Notes');
+    await a.sync.sync();
+    expect(await a.repo.get(gone.id)).toBeUndefined();
+    expect((await a.repo.get(kept.id))?.body).toBe('keep me');
+    expect(remote.files.get(`notes/${kept.id}.md`)?.content).toContain('keep me');
+    expect(await a.repo.get('x')).toBeDefined();
+  });
+
   it('ignores remote deletions of files it never had', async () => {
     const a = device(remote);
     await a.sync.sync();
