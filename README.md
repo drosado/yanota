@@ -177,6 +177,17 @@ When working on the server itself, run `npm run build:mcp` after each change and
 - An agent reads whatever your notes contain, including text pasted from elsewhere; keep that in
   mind before letting it act on what it reads.
 
+## Planned
+
+Next features, from the *Yanota features* project (the full roadmap is in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#roadmap)):
+
+- [x] A simple way for Claude or another AI agent to read your notes: the [MCP server](#ai-agents-mcp)
+- [ ] Filter the Tasks page (and other lists) by project
+- [ ] Make sure the favicons and sidebar logo have a transparent background
+- [ ] Checkbox markup in notes (low priority)
+- [ ] Sync with Slack TODOs (low priority)
+
 ## License
 
 yanota — an object-based note-taking app. Copyright (C) 2026 Daniel Rosado.
