@@ -173,10 +173,15 @@ Each local object keeps `remoteRev` (last rev seen) and a `dirty` flag.
 - More task views (by due date / project), embedded object queries in pages
 - Calendar: ✅ drag a task to another day (or Shift + arrow keys) to change its due date; maybe meetings' start later
 - Logo: ✅ browser favicon and sidebar logo (minimalist) and home-screen icon (apple); the desktop
-  and mobile app icons come from `assets/logo/yanota-logo-apple-blue.png` with those releases
+  and mobile app icons come from `assets/logo/yanota-logo-apple-blue.png` with those releases;
+  make sure the favicons and sidebar logo have a transparent background (the home-screen icon
+  stays opaque: iOS shows transparency as black)
 - AI agent access: ✅ a read-only MCP server (`src/mcp/`, stdio, Dropbox or a local folder);
   later creating notes and tasks
 - Filter the other object lists by tag (tasks have it); merge duplicate tags
+- Filter the Tasks page (and other lists) by project
+- Checkbox markup (task lists) in the editor
+- Sync with Slack TODOs
 - Distinct generated colour per tag (today a new tag hashes its name onto 8 colours, so tags often share one)
 
 **Phase 3**
