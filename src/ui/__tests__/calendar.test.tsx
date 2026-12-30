@@ -23,6 +23,21 @@ describe('shiftDate', () => {
   });
 });
 
+describe('calendar', () => {
+  it('double-clicking a day opens its daily note', async () => {
+    renderAt('/calendar');
+    const today = todayISO();
+    const cell = await waitFor(() => document.querySelector(`.calendar [data-date="${today}"]`)!);
+    fireEvent.doubleClick(cell);
+    expect(screen.getByTestId('location')).toHaveTextContent(`/o/daily-${today}`);
+  });
+
+  it('points to the Google Calendar settings', async () => {
+    renderAt('/calendar');
+    expect(await screen.findByText(/Meetings can also be copied to Google Calendar/)).toBeInTheDocument();
+  });
+});
+
 describe('calendar: changing a task’s due date', () => {
   it('dropping a task on another day sets its due date', async () => {
     const t = await repo.create('task', 'Pay rent', { props: { due: thisMonth(10) } });

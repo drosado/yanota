@@ -153,7 +153,7 @@ export function CalendarView() {
       <p className="muted small">
         Click a day number to open its daily note. Meetings appear on their start date, tasks and projects on their due date;
         drag a task to another day (or press Shift + arrow keys on it) to change its due date.
-        Google Calendar sync is planned for phase 2.
+        Meetings can also be copied to Google Calendar (Settings → Meetings in Google Calendar).
       </p>
     </div>
   );

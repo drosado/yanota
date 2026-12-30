@@ -165,6 +165,30 @@ describe('Settings → Google accounts', () => {
     expect(screen.queryByRole('button', { name: 'Connect a Google account' })).not.toBeInTheDocument();
   });
 
+  it('Cancel stops waiting for the sign-in window, without an error', async () => {
+    vi.spyOn(window, 'open').mockReturnValue({} as Window); // the window never answers
+    const user = userEvent.setup();
+    renderAt('/settings');
+    await user.click(await screen.findByRole('button', { name: 'Connect a Google account' }));
+    expect(screen.getByText('Waiting for the Google sign-in window…')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByRole('button', { name: 'Connect a Google account' })).toBeInTheDocument();
+    expect(screen.queryByText('Waiting for the Google sign-in window…')).not.toBeInTheDocument();
+    expect(document.querySelector('.error')).toBeNull();
+    expect(googleAccounts.list()).toEqual([]);
+  });
+
+  it('a calendar list that fails for another reason than the token shows the error and keeps the account connected', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('backend down', { status: 503 })));
+    googleAccounts.put({ email: 'me@gmail.com', accessToken: 'tok', expiresAt: Date.now() + HOUR });
+    const user = userEvent.setup();
+    renderAt('/settings');
+    const row = within(await screen.findByRole('listitem', { name: 'me@gmail.com' }));
+    await user.click(row.getByRole('button', { name: 'Show calendars' }));
+    expect(await row.findByText('Google API 503: backend down')).toBeInTheDocument();
+    expect(googleAccounts.get('me@gmail.com')!.expiresAt).toBeGreaterThan(Date.now());
+  });
+
   it('connects two accounts, lists an account’s calendars, and disconnects', async () => {
     fakeGoogleApi();
     const urls = fakeSignInWindow(() => (urls.length === 1 ? 'me@gmail.com' : 'me@work.example'));

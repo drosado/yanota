@@ -112,6 +112,17 @@ describe('SyncedFile', () => {
     expect(empty.unsent).toBe(false);
   });
 
+  it('stored state with fields of the wrong type keeps only what is valid', () => {
+    const store = memory();
+    store.save(JSON.stringify({ value: { rules: 'nope', fallback: { account: 'a@x', calendar: 'c' } }, updated: null, rev: 7, dirty: 'yes' }));
+    const f = file(store);
+    expect(f.value).toEqual({ rules: [], fallback: { account: 'a@x', calendar: 'c', calendarName: 'c' } });
+    expect(f.rev).toBeNull();
+    expect(f.unsent).toBe(false);
+    store.save(JSON.stringify({ value: NO_CALENDAR_RULES }));
+    expect(file(store).value).toEqual(NO_CALENDAR_RULES);
+  });
+
   it('a deleted file is uploaded again; corrupt stored state starts empty', () => {
     const store = memory();
     const f = file(store);

@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BUILTIN_DROPBOX_APP_KEY } from '../../config';
@@ -19,6 +19,11 @@ describe('yanota-mcp files', () => {
     expect(tokenPath(BUILTIN_DROPBOX_APP_KEY, env())).toBe(join(root, 'config', 'yanota', 'dropbox.json'));
     expect(tokenPath('other', env())).toBe(join(root, 'config', 'yanota', 'dropbox-other.json'));
     expect(cachePath('other', env())).toBe(join(root, 'cache', 'yanota', 'dropbox-other.json'));
+  });
+
+  it('without XDG folders, uses ~/.config and ~/.cache', () => {
+    expect(tokenPath('k', {})).toBe(join(homedir(), '.config', 'yanota', 'dropbox-k.json'));
+    expect(cachePath('k', {})).toBe(join(homedir(), '.cache', 'yanota', 'dropbox-k.json'));
   });
 
   it('writes the token readable by the user only, in a user-only folder; saving null deletes it', () => {

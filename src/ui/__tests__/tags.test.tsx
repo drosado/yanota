@@ -61,7 +61,7 @@ describe('tags field', () => {
     renderAt(`/o/${n.id}`);
     await user.type(await screen.findByRole('textbox', { name: 'Add tag' }), 'wor');
     await waitFor(() => expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['#work', '#homework', 'Create tag “#wor”']));
-    await user.keyboard('{ArrowDown}{Enter}');
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowUp}{Enter}');
     await waitFor(async () => expect(await tagsOf(n.id)).toEqual([homework.id]));
 
     await user.type(input(), 'wor');

@@ -67,6 +67,49 @@ describe('calendarSync', () => {
     expect(fetch).toHaveBeenCalled();
   });
 
+  it('Google rejecting a token marks that account expired, unless it was reconnected meanwhile', async () => {
+    await meetingForGoogle();
+    fakeEvents(401);
+    await calendarSync.runNow();
+    expect(googleAccounts.get('me@gmail.com')!.expiresAt).toBe(0);
+    expect(calendarSync.get().waiting).toEqual(['me@gmail.com']);
+
+    googleAccounts.put({ email: 'me@gmail.com', accessToken: 'old', expiresAt: Date.now() + HOUR });
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      googleAccounts.put({ email: 'me@gmail.com', accessToken: 'new', expiresAt: Date.now() + HOUR }); // reconnected during the request
+      return new Response('{}', { status: 401 });
+    }));
+    await calendarSync.runNow();
+    expect(googleAccounts.get('me@gmail.com')).toMatchObject({ accessToken: 'new', expiresAt: expect.any(Number) });
+    expect(googleAccounts.get('me@gmail.com')!.expiresAt).toBeGreaterThan(Date.now());
+  });
+
+  it('an expired account gets no request; the meeting waits for it', async () => {
+    await meetingForGoogle();
+    googleAccounts.put({ email: 'me@gmail.com', accessToken: 'tok', expiresAt: 0 });
+    const fetch = fakeEvents();
+    await calendarSync.runNow();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(calendarSync.get().waiting).toEqual(['me@gmail.com']);
+  });
+
+  it('init pushes after edits, rule and account changes, and every minute', async () => {
+    const schedule = vi.spyOn(calendarSync, 'schedule').mockImplementation(() => {});
+    const interval = vi.spyOn(window, 'setInterval');
+    calendarSync.init();
+    expect(interval).toHaveBeenCalledWith(expect.any(Function), 60_000);
+    expect(schedule).toHaveBeenLastCalledWith(1000);
+    schedule.mockClear();
+    await repo.create('note', 'x');
+    expect(schedule).toHaveBeenCalledWith();
+    schedule.mockClear();
+    calendarRules.update({ rules: [], fallback: null });
+    expect(schedule).toHaveBeenCalledWith(500);
+    schedule.mockClear();
+    googleAccounts.put({ email: 'a@x', accessToken: 't', expiresAt: Date.now() + HOUR });
+    expect(schedule).toHaveBeenCalledWith(500);
+  });
+
   it('schedule runs once after the last of several calls', () => {
     vi.useFakeTimers();
     const run = vi.spyOn(calendarSync, 'runNow').mockResolvedValue();

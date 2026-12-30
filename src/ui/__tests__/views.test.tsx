@@ -43,6 +43,22 @@ describe('type lists', () => {
     expect(page().getAllByRole('link').map((a) => a.textContent)).toEqual(['🤝Late', '🤝Early']);
   });
 
+  it('projects show their status and due date', async () => {
+    await repo.create('project', 'Launch', { props: { status: 'active', due: '2026-03-15' } });
+    await repo.create('project', 'Idea', { props: { status: 'planned' } });
+    renderAt('/type/project');
+    expect(await page().findByText(/^active · due .*2026$/)).toBeInTheDocument();
+    expect(page().getByText('planned')).toBeInTheDocument();
+  });
+
+  it('meetings without a start come after dated ones', async () => {
+    await repo.create('meeting', 'Undated', {});
+    await repo.create('meeting', 'Dated', { props: { start: '2026-01-01T09:00' } });
+    renderAt('/type/meeting');
+    await page().findByText('Dated');
+    expect(page().getAllByRole('link').map((a) => a.textContent)).toEqual(['🤝Dated', '🤝Undated']);
+  });
+
   it('empty state', async () => {
     renderAt('/type/project');
     expect(await page().findByText('Nothing here yet.')).toBeInTheDocument();

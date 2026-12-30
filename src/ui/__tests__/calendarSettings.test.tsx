@@ -92,6 +92,37 @@ describe('meeting page: Google Calendar line', () => {
     expect(screen.queryByRole('status', { name: 'Google Calendar' })).not.toBeInTheDocument();
   });
 
+  it('says why a meeting is not copied: no start, no matching calendar, or an account not connected here', async () => {
+    googleAccounts.put({ email: 'me@gmail.com', accessToken: 'tok-me@gmail.com', expiresAt: Date.now() + HOUR });
+    const work = await repo.ensureTag('work');
+    calendarRules.update({ rules: [{ tag: work.id, account: 'me@work.example', calendar: 'team', calendarName: 'Team' }], fallback: null });
+    const untimed = await repo.create('meeting', 'Someday', {});
+    const loose = await repo.create('meeting', 'Untagged', { props: { start: '2026-12-10T09:00' } });
+    const elsewhere = await repo.create('meeting', 'Work thing', { props: { start: '2026-12-10T09:00', tags: [work.id] } });
+    const line = async (id: string) => {
+      const view = renderAt(`/o/${id}`);
+      const text = (await screen.findByRole('status', { name: 'Google Calendar' })).textContent;
+      view.unmount();
+      return text;
+    };
+    expect(await line(untimed.id)).toBe('📅 Not in Google Calendar: no start time');
+    expect(await line(loose.id)).toBe('📅 Not in Google Calendar: no rule matches its tags and there is no default calendar');
+    expect(await line(elsewhere.id)).toBe('📅 Goes to Team (me@work.example), which is not connected in this browser');
+  });
+
+  it('a pushed meeting whose attendees changed is shown as being copied again', async () => {
+    fakeGoogle();
+    googleAccounts.put({ email: 'me@gmail.com', accessToken: 'tok-me@gmail.com', expiresAt: Date.now() + HOUR });
+    calendarRules.update({ rules: [], fallback: { account: 'me@gmail.com', calendar: 'fam', calendarName: 'Family' } });
+    const ada = await repo.create('person', 'Ada');
+    const m = await repo.create('meeting', 'Tea', { props: { start: '2026-12-10T16:00' } });
+    await calendarSync.runNow();
+    await repo.update(m.id, { props: { attendees: [ada.id] } });
+    renderAt(`/o/${m.id}`);
+    const line = await screen.findByRole('status', { name: 'Google Calendar' });
+    await waitFor(() => expect(line).toHaveTextContent('Being copied to Google Calendar: Family (me@gmail.com)'));
+  });
+
   it('says where the meeting goes, and that it is in the calendar once pushed', async () => {
     fakeGoogle();
     googleAccounts.put({ email: 'me@gmail.com', accessToken: 'tok-me@gmail.com', expiresAt: Date.now() + HOUR });
